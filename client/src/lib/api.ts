@@ -270,7 +270,4 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ card_key, source_card_key }),
     }),
-
-  getTelegramBot: () =>
-    requestJson<{ available?: boolean; username?: string }>('/api/telegram-bot'),
 };

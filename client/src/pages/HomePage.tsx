@@ -1,7 +1,6 @@
 import * as React from 'react';
 import {
   KeyRound,
-  Bell,
   Plus,
   RefreshCw,
   Search,
@@ -38,6 +37,7 @@ import {
   SelectValue,
 } from '@/components/ui/Select';
 import { Alert } from '@/components/ui/Alert';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { useLanguage } from '@/contexts/LanguageContext';
 import {
@@ -52,7 +52,6 @@ import {
 import { parseQuickAccounts } from '@/lib/accountParser';
 import { QueueActivityHeatmap } from '@/components/dashboard/QueueActivityHeatmap';
 import { RechargeModal } from '@/components/modals/RechargeModal';
-import { TelegramModal } from '@/components/modals/TelegramModal';
 import { cn } from '@/lib/utils';
 
 interface HomePageProps {
@@ -138,6 +137,7 @@ export function HomePage({ settings }: HomePageProps) {
   const [activeCardKey, setActiveCardKey] = React.useState<string | null>(null);
   const [cardInfo, setCardInfo] = React.useState<CardInfo | null>(null);
   const [verifying, setVerifying] = React.useState(false);
+  const [refreshing, setRefreshing] = React.useState(false);
 
   // Sidebar workspace tab
   const [activeTab, setActiveTab] = React.useState<WorkspaceTab>('tasks');
@@ -171,7 +171,6 @@ export function HomePage({ settings }: HomePageProps) {
 
   // Modals
   const [rechargeOpen, setRechargeOpen] = React.useState(false);
-  const [telegramOpen, setTelegramOpen] = React.useState(false);
 
   const quickStats = React.useMemo(() => parseQuickAccounts(quickText), [quickText]);
 
@@ -367,14 +366,27 @@ export function HomePage({ settings }: HomePageProps) {
   };
 
   const handleRefreshQuota = async () => {
-    if (!activeCardKey) return;
+    if (!activeCardKey || refreshing) return;
+    setRefreshing(true);
     try {
-      const info = await api.verifyCard(activeCardKey);
-      setCardInfo(info);
-      await loadDashboardData(activeCardKey, page, searchQuery);
+      const minDelay = new Promise((resolve) => setTimeout(resolve, 450));
+      const [verifyRes, dashRes] = await Promise.allSettled([
+        api.verifyCard(activeCardKey),
+        loadDashboardData(activeCardKey, page, searchQuery),
+        minDelay,
+      ]);
+
+      if (verifyRes.status === 'fulfilled') {
+        setCardInfo(verifyRes.value);
+      }
+      if (dashRes.status === 'rejected') {
+        throw dashRes.reason;
+      }
       pushToast(t('refresh'), 'info');
     } catch (err) {
       pushToast(err instanceof Error ? err.message : 'Refresh failed', 'error');
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -511,25 +523,6 @@ export function HomePage({ settings }: HomePageProps) {
     } catch (err) {
       pushToast(err instanceof Error ? err.message : 'Export failed', 'error');
     }
-  };
-
-  const handleOpenTelegram = async () => {
-    if (!activeCardKey) return;
-    try {
-      const bot = await api.getTelegramBot();
-      const username = String(bot.username || '').replace(/^@/, '');
-      if (bot.available && username) {
-        window.open(
-          `https://t.me/${username}?start=${encodeURIComponent(activeCardKey)}`,
-          '_blank',
-          'noopener,noreferrer'
-        );
-        return;
-      }
-    } catch {
-      // fallback to modal
-    }
-    setTelegramOpen(true);
   };
 
   const handleCopy = async (value: string) => {
@@ -683,22 +676,30 @@ export function HomePage({ settings }: HomePageProps) {
                   <span className="text-xs font-bold uppercase text-neutral-600">
                     {t('remaining_quota')}
                   </span>
-                  <span className="font-mono text-lg font-bold sm:text-xl">
-                    {cardInfo.remaining_quota}{' '}
-                    <span className="text-xs font-bold text-neutral-600">
-                      / {cardInfo.total_quota}
+                  {refreshing ? (
+                    <Skeleton className="h-6 w-14" />
+                  ) : (
+                    <span className="font-mono text-lg font-bold sm:text-xl">
+                      {cardInfo.remaining_quota}{' '}
+                      <span className="text-xs font-bold text-neutral-600">
+                        / {cardInfo.total_quota}
+                      </span>
                     </span>
-                  </span>
+                  )}
                 </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-[4px] border-2 border-black bg-background">
-                  <div
-                    className={cn(
-                      'h-full transition-all',
-                      quotaPct > 0 ? 'bg-nb-lime' : 'bg-nb-red'
-                    )}
-                    style={{ width: `${quotaPct}%` }}
-                  />
-                </div>
+                {refreshing ? (
+                  <Skeleton className="h-2.5 w-full" />
+                ) : (
+                  <div className="h-2.5 w-full overflow-hidden rounded-[4px] border-2 border-black bg-background">
+                    <div
+                      className={cn(
+                        'h-full transition-all',
+                        quotaPct > 0 ? 'bg-nb-lime' : 'bg-nb-red'
+                      )}
+                      style={{ width: `${quotaPct}%` }}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2">
@@ -715,23 +716,13 @@ export function HomePage({ settings }: HomePageProps) {
                   type="button"
                   variant="default"
                   size="sm"
+                  disabled={refreshing}
                   onClick={handleRefreshQuota}
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
+                  <RefreshCw className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
                   <span>{t('refresh')}</span>
                 </Button>
               </div>
-
-              <Button
-                type="button"
-                variant="neutral"
-                size="sm"
-                onClick={handleOpenTelegram}
-                className="w-full"
-              >
-                <Bell className="h-3.5 w-3.5" />
-                <span>{t('telegram_notify')}</span>
-              </Button>
             </CardContent>
           </Card>
 
@@ -818,9 +809,37 @@ export function HomePage({ settings }: HomePageProps) {
               </CardHeader>
 
               <CardContent className="flex flex-1 flex-col gap-3.5 p-3.5 sm:gap-4 sm:p-5">
-                <QueueActivityHeatmap data={queueActivity} />
+                <QueueActivityHeatmap data={queueActivity} loading={refreshing} />
 
-                {tasks.length === 0 ? (
+                {refreshing ? (
+                  <div className="space-y-2.5" aria-busy="true" aria-label="Loading tasks">
+                    {Array.from({ length: 3 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-[6px] border-2 border-black bg-white p-3 shadow-[3px_3px_0px_0px_#000] sm:p-3.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Skeleton className="h-4 w-44 sm:w-56" />
+                            <Skeleton className="h-5 w-20" />
+                          </div>
+                          <Skeleton className="h-7 w-7" />
+                        </div>
+                        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+                          <div className="flex w-full items-center gap-1 sm:flex-1">
+                            {Array.from({ length: 11 }).map((__, segIdx) => (
+                              <Skeleton key={segIdx} className="h-2.5 flex-1 rounded-[2px]" />
+                            ))}
+                          </div>
+                          <div className="flex items-center justify-between gap-2 sm:justify-end">
+                            <Skeleton className="h-4 w-28" />
+                            <Skeleton className="h-5 w-14" />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : tasks.length === 0 ? (
                   <div className="flex flex-1 flex-col items-center justify-center rounded-[6px] border-2 border-dashed border-black bg-background px-6 py-14 text-center">
                     <CheckCircle2 className="mb-3 h-10 w-10 text-neutral-700" />
                     <p className="text-base font-bold">{t('no_tasks')}</p>
@@ -1326,15 +1345,6 @@ export function HomePage({ settings }: HomePageProps) {
             );
             throw err;
           }
-        }}
-      />
-
-      <TelegramModal
-        open={telegramOpen}
-        onOpenChange={setTelegramOpen}
-        initialChatId=""
-        onSave={async () => {
-          pushToast('Telegram bot is currently unavailable on upstream.', 'info');
         }}
       />
     </main>

@@ -1,8 +1,10 @@
 import { type QueueActivityData } from '@/lib/api';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 interface QueueActivityHeatmapProps {
   data: QueueActivityData | null;
+  loading?: boolean;
 }
 
 function formatHm(ms: number): string {
@@ -21,7 +23,10 @@ function getCellColor(count: number, max: number): string {
   return '#7bf1a8';
 }
 
-export function QueueActivityHeatmap({ data }: QueueActivityHeatmapProps) {
+export function QueueActivityHeatmap({
+  data,
+  loading = false,
+}: QueueActivityHeatmapProps) {
   const { t } = useLanguage();
   const total = data?.total ?? 0;
   const max = data?.max ?? 0;
@@ -30,6 +35,7 @@ export function QueueActivityHeatmap({ data }: QueueActivityHeatmapProps) {
   return (
     <section
       aria-labelledby="queueActivityTitle"
+      aria-busy={loading}
       className="rounded-[6px] border-2 border-black bg-background px-3.5 py-2.5"
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -37,16 +43,24 @@ export function QueueActivityHeatmap({ data }: QueueActivityHeatmapProps) {
           <h3 id="queueActivityTitle" className="text-xs font-bold">
             {t('queue_activity_title')}
           </h3>
-          <span className="text-[11px] font-medium text-neutral-600">
-            · 0–{max} {t('per_5_min')}
-          </span>
+          {loading ? (
+            <Skeleton className="h-3.5 w-24" />
+          ) : (
+            <span className="text-[11px] font-medium text-neutral-600">
+              · 0–{max} {t('per_5_min')}
+            </span>
+          )}
         </div>
-        <strong
-          aria-live="polite"
-          className="rounded-[4px] border border-black bg-white px-2 py-0.5 font-mono text-[11px] font-bold"
-        >
-          {total} {t('tasks_unit')}
-        </strong>
+        {loading ? (
+          <Skeleton className="h-5 w-16" />
+        ) : (
+          <strong
+            aria-live="polite"
+            className="rounded-[4px] border border-black bg-white px-2 py-0.5 font-mono text-[11px] font-bold"
+          >
+            {total} {t('tasks_unit')}
+          </strong>
+        )}
       </div>
 
       <div
@@ -54,19 +68,23 @@ export function QueueActivityHeatmap({ data }: QueueActivityHeatmapProps) {
         aria-label={`${total} ${t('tasks_unit')}`}
         className="grid grid-cols-12 gap-1 sm:grid-cols-24"
       >
-        {cells.map((cell) => {
-          const range = `${formatHm(cell.start_ms)} - ${formatHm(cell.end_ms)}`;
-          const label = `${range}: ${cell.count} ${t('tasks_unit')}`;
-          return (
-            <span
-              key={cell.start_ms}
-              title={label}
-              aria-label={label}
-              style={{ backgroundColor: getCellColor(cell.count, max) }}
-              className="h-3.5 rounded-[2px] border border-black"
-            />
-          );
-        })}
+        {loading
+          ? Array.from({ length: 24 }).map((_, idx) => (
+              <Skeleton key={idx} className="h-3.5 rounded-[2px]" />
+            ))
+          : cells.map((cell) => {
+              const range = `${formatHm(cell.start_ms)} - ${formatHm(cell.end_ms)}`;
+              const label = `${range}: ${cell.count} ${t('tasks_unit')}`;
+              return (
+                <span
+                  key={cell.start_ms}
+                  title={label}
+                  aria-label={label}
+                  style={{ backgroundColor: getCellColor(cell.count, max) }}
+                  className="h-3.5 rounded-[2px] border border-black"
+                />
+              );
+            })}
       </div>
     </section>
   );

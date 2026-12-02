@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Globe, Play, AlertCircle, ExternalLink } from 'lucide-react';
+import { Globe, AlertCircle } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -132,26 +132,6 @@ export function UsageGuideModal({
             <li>{t('guide_warning_3')}</li>
           </ul>
         </Alert>
-
-        <a
-          href="https://www.youtube.com/watch?v=2v-vqxvYa7o"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-3 rounded-[5px] border-2 border-black bg-nb-pink p-3.5 text-black shadow-[4px_4px_0px_0px_#000] transition-all hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none"
-        >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] border-2 border-black bg-white">
-            <Play className="h-5 w-5 fill-black" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <strong className="block text-sm font-bold">
-              {t('guide_video_title')}
-            </strong>
-            <span className="block text-xs font-medium text-neutral-900">
-              {t('guide_upgrade_video_link')}
-            </span>
-          </div>
-          <ExternalLink className="h-5 w-5 shrink-0" />
-        </a>
 
         <div className="space-y-2.5 rounded-[5px] border-2 border-black bg-neutral-50 p-3.5">
           <label className="flex cursor-pointer items-center gap-2.5 text-sm font-bold">
