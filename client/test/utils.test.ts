@@ -1,6 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseQuickAccounts } from '../src/lib/accountParser.ts';
+import {
+  localizePlanName,
+  localizeStatusText,
+  localizeStepLabel,
+  localizeUpstreamMessage,
+} from '../src/lib/localize.ts';
 
 describe('Client Utilities', () => {
   it('parses quick accounts across delimiters and skips duplicates', () => {
@@ -18,5 +24,40 @@ describe('Client Utilities', () => {
     assert.equal(res.duplicateCount, 1);
     assert.deepEqual(res.duplicateEmails, ['A@gmail.com']);
     assert.equal(res.accounts[3].twofa_key, 'SECRET4');
+  });
+
+  it('localizes upstream task statuses, 11 step labels, plan names, and messages', () => {
+    assert.equal(
+      localizeStatusText({ status: 'bind_success', status_text: 'Đăng ký thành công' }, 'en'),
+      'Subscribed'
+    );
+    assert.equal(
+      localizeStatusText({ status: 'cancelled', status_text: 'Đã hủy' }, 'en'),
+      'Cancelled'
+    );
+    assert.equal(
+      localizeStatusText({ status: 'failed', status_text: 'Thất bại' }, 'en'),
+      'Failed'
+    );
+    assert.equal(
+      localizeStepLabel({ key: 'queued', label: 'Đã xếp hàng' }, 'en'),
+      'Queued'
+    );
+    assert.equal(
+      localizeStepLabel({ key: 'binding_card', label: 'Gắn phương thức thanh toán' }, 'en'),
+      'Bind payment'
+    );
+    assert.equal(
+      localizeStepLabel({ key: 'completed', label: 'Hoàn tất' }, 'en'),
+      'Completed'
+    );
+    assert.equal(
+      localizePlanName('Giao thức thiết bị Xiaomi thật - 3 tháng', 'en'),
+      'Real Xiaomi Device Protocol - 3 Months'
+    );
+    assert.equal(
+      localizeUpstreamMessage('Đã hủy hàng chờ và hoàn lại lượt.', 'en'),
+      'Removed from queue and refunded quota.'
+    );
   });
 });

@@ -40,6 +40,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { useLanguage } from '@/contexts/LanguageContext';
+import type { Language } from '@/i18n/translations';
 import {
   api,
   type CardInfo,
@@ -50,6 +51,12 @@ import {
   type QueueActivityData,
 } from '@/lib/api';
 import { parseQuickAccounts } from '@/lib/accountParser';
+import {
+  localizePlanName,
+  localizeStatusText,
+  localizeStepLabel,
+  localizeUpstreamMessage,
+} from '@/lib/localize';
 import { QueueActivityHeatmap } from '@/components/dashboard/QueueActivityHeatmap';
 import { RechargeModal } from '@/components/modals/RechargeModal';
 import { ConfirmModal } from '@/components/modals/ConfirmModal';
@@ -106,7 +113,7 @@ function isTerminalStatus(status: string): boolean {
   ].includes(status);
 }
 
-function summarizeTimeline(steps: TaskProgressStep[]): string {
+function summarizeTimeline(steps: TaskProgressStep[], lang: Language): string {
   if (steps.length === 0) return '';
   const doneCount = steps.filter((s) => s.state === 'done').length;
   const activeStep = steps.find((s) => s.state === 'active');
@@ -116,14 +123,17 @@ function summarizeTimeline(steps: TaskProgressStep[]): string {
 
   if (activeStep) {
     const idx = steps.indexOf(activeStep) + 1;
-    return `${idx}/${steps.length} · ${activeStep.label}`;
+    return `${idx}/${steps.length} · ${localizeStepLabel(activeStep, lang)}`;
   }
   if (failedStep) {
     const idx = steps.indexOf(failedStep) + 1;
-    return `${idx}/${steps.length} · ${failedStep.label}`;
+    return `${idx}/${steps.length} · ${localizeStepLabel(failedStep, lang)}`;
   }
   if (doneCount === steps.length) {
-    return `${doneCount}/${steps.length} · ${steps[steps.length - 1].label}`;
+    return `${doneCount}/${steps.length} · ${localizeStepLabel(
+      steps[steps.length - 1],
+      lang
+    )}`;
   }
   return `${doneCount}/${steps.length}`;
 }
@@ -140,6 +150,7 @@ export function HomePage({ settings }: HomePageProps) {
   const [cardInfo, setCardInfo] = React.useState<CardInfo | null>(null);
   const [verifying, setVerifying] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
+  const [tasksLoading, setTasksLoading] = React.useState(false);
 
   // Sidebar workspace tab
   const [activeTab, setActiveTab] = React.useState<WorkspaceTab>('tasks');
@@ -168,6 +179,8 @@ export function HomePage({ settings }: HomePageProps) {
 
   const pageRef = React.useRef(page);
   const searchQueryRef = React.useRef(searchQuery);
+  const loadSeqRef = React.useRef(0);
+  const prevLoadedCardRef = React.useRef<string | null>(null);
   pageRef.current = page;
   searchQueryRef.current = searchQuery;
 
@@ -197,16 +210,37 @@ export function HomePage({ settings }: HomePageProps) {
   }, [settings.enable_link_only, settings.enable_subscribe, serviceType]);
 
   const loadDashboardData = React.useCallback(
-    async (cardKey: string, currentPage = 1, q = '') => {
-      const [tasksRes, activityRes] = await Promise.all([
-        api.listTasks(cardKey, currentPage, q, 8),
-        api.getQueueActivity(),
-      ]);
-      setTasks(tasksRes.tasks);
-      setTotalTaskCount(tasksRes.pagination.total);
-      setPage(tasksRes.pagination.page);
-      setTotalPages(tasksRes.pagination.total_pages);
-      setQueueActivity(activityRes);
+    async (
+      cardKey: string,
+      currentPage = 1,
+      q = '',
+      options?: { silent?: boolean; minDelayMs?: number }
+    ) => {
+      const seq = ++loadSeqRef.current;
+      const silent = Boolean(options?.silent);
+      if (!silent) {
+        setTasksLoading(true);
+      }
+      try {
+        const minDelay = options?.minDelayMs
+          ? new Promise((resolve) => setTimeout(resolve, options.minDelayMs))
+          : Promise.resolve();
+        const [tasksRes, activityRes] = await Promise.all([
+          api.listTasks(cardKey, currentPage, q, 8),
+          api.getQueueActivity(),
+          minDelay,
+        ]);
+        if (seq !== loadSeqRef.current) return;
+        setTasks(tasksRes.tasks);
+        setTotalTaskCount(tasksRes.pagination.total);
+        setPage(tasksRes.pagination.page);
+        setTotalPages(tasksRes.pagination.total_pages);
+        setQueueActivity(activityRes);
+      } finally {
+        if (!silent && seq === loadSeqRef.current) {
+          setTasksLoading(false);
+        }
+      }
     },
     []
   );
@@ -230,10 +264,10 @@ export function HomePage({ settings }: HomePageProps) {
       if (cachedRaw) {
         try {
           const cached = JSON.parse(cachedRaw) as CardInfo;
+          setTasksLoading(true);
+          setActiveTab(cached.remaining_quota_units > 0 ? 'create' : 'tasks');
           setActiveCardKey(normalized);
           setCardInfo(cached);
-          setActiveTab(cached.remaining_quota_units > 0 ? 'create' : 'tasks');
-          loadDashboardData(normalized, 1, '').catch(() => {});
         } catch {
           // ignore corrupted cache
         }
@@ -244,12 +278,12 @@ export function HomePage({ settings }: HomePageProps) {
         .verifyCard(normalized)
         .then((info) => {
           localStorage.setItem(CARD_INFO_STORAGE_KEY, JSON.stringify(info));
+          if (!cachedRaw) {
+            setTasksLoading(true);
+            setActiveTab(info.remaining_quota_units > 0 ? 'create' : 'tasks');
+          }
           setActiveCardKey(normalized);
           setCardInfo(info);
-          if (!cachedRaw) {
-            setActiveTab(info.remaining_quota_units > 0 ? 'create' : 'tasks');
-            return loadDashboardData(normalized, 1, '');
-          }
         })
         .catch((err) => {
           const msg = err instanceof Error ? err.message : '';
@@ -261,12 +295,19 @@ export function HomePage({ settings }: HomePageProps) {
         })
         .finally(() => setVerifying(false));
     }
-  }, [loadDashboardData]);
+  }, []);
 
-  // Reload tasks when search or page changes
+  // Reload tasks when card, search, or page changes
   React.useEffect(() => {
-    if (!activeCardKey) return;
-    loadDashboardData(activeCardKey, page, searchQuery).catch(() => {});
+    if (!activeCardKey) {
+      prevLoadedCardRef.current = null;
+      return;
+    }
+    const isCardTransition = prevLoadedCardRef.current !== activeCardKey;
+    prevLoadedCardRef.current = activeCardKey;
+    loadDashboardData(activeCardKey, page, searchQuery, {
+      minDelayMs: isCardTransition ? 320 : 0,
+    }).catch(() => {});
   }, [activeCardKey, page, searchQuery, loadDashboardData]);
 
   // Poll / stream active tasks while any task is non-terminal
@@ -345,7 +386,8 @@ export function HomePage({ settings }: HomePageProps) {
       loadDashboardData(
         activeCardKey,
         pageRef.current,
-        searchQueryRef.current
+        searchQueryRef.current,
+        { silent: true }
       ).catch(() => {});
     }, 8000);
 
@@ -365,21 +407,28 @@ export function HomePage({ settings }: HomePageProps) {
       const info = await api.verifyCard(key);
       localStorage.setItem(CARD_STORAGE_KEY, key);
       localStorage.setItem(CARD_INFO_STORAGE_KEY, JSON.stringify(info));
+      setTasksLoading(true);
+      setTasks([]);
+      setTotalTaskCount(0);
+      setQueueActivity(null);
+      setSearchQuery('');
+      setPage(1);
       setCdkInput(key);
+      setActiveTab(info.remaining_quota_units > 0 ? 'create' : 'tasks');
       setActiveCardKey(key);
       setCardInfo(info);
-      setActiveTab(info.remaining_quota_units > 0 ? 'create' : 'tasks');
-      setPage(1);
-      await loadDashboardData(key, 1, '');
       pushToast(
         info.is_used_up
-          ? info.message || `${info.masked_key} (0 / ${info.total_quota})`
+          ? localizeUpstreamMessage(info.message, lang) ||
+              `${info.masked_key} (0 / ${info.total_quota})`
           : `${t('verify_card')}: ${info.masked_key}`,
         info.is_used_up ? 'info' : 'success'
       );
     } catch (err) {
       pushToast(
-        err instanceof Error ? err.message : 'Card verification failed',
+        err instanceof Error
+          ? localizeUpstreamMessage(err.message, lang)
+          : t('verify_failed'),
         'error'
       );
     } finally {
@@ -388,11 +437,17 @@ export function HomePage({ settings }: HomePageProps) {
   };
 
   const handleChangeCard = () => {
+    loadSeqRef.current += 1;
     localStorage.removeItem(CARD_STORAGE_KEY);
     localStorage.removeItem(CARD_INFO_STORAGE_KEY);
+    setTasksLoading(false);
     setActiveCardKey(null);
     setCardInfo(null);
     setTasks([]);
+    setTotalTaskCount(0);
+    setQueueActivity(null);
+    setSearchQuery('');
+    setPage(1);
   };
 
   const handleRefreshQuota = async () => {
@@ -402,7 +457,7 @@ export function HomePage({ settings }: HomePageProps) {
       const minDelay = new Promise((resolve) => setTimeout(resolve, 450));
       const [verifyRes, dashRes] = await Promise.allSettled([
         api.verifyCard(activeCardKey),
-        loadDashboardData(activeCardKey, page, searchQuery),
+        loadDashboardData(activeCardKey, page, searchQuery, { silent: true }),
         minDelay,
       ]);
 
@@ -414,7 +469,12 @@ export function HomePage({ settings }: HomePageProps) {
       }
       pushToast(t('refresh'), 'info');
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : 'Refresh failed', 'error');
+      pushToast(
+        err instanceof Error
+          ? localizeUpstreamMessage(err.message, lang)
+          : t('refresh_failed'),
+        'error'
+      );
     } finally {
       setRefreshing(false);
     }
@@ -433,13 +493,16 @@ export function HomePage({ settings }: HomePageProps) {
     );
     if (quickStats.duplicateCount > 0) {
       setDuplicateNotice(
-        `${quickStats.duplicateCount} duplicate(s) skipped: ${quickStats.duplicateEmails.join(', ')}`
+        t('duplicate_skipped', {
+          count: quickStats.duplicateCount,
+          emails: quickStats.duplicateEmails.join(', '),
+        })
       );
     } else {
       setDuplicateNotice('');
     }
     pushToast(
-      `${quickStats.validCount} ${t('account_list').toLowerCase()}`,
+      t('quick_accounts_ready', { count: quickStats.validCount }),
       'success'
     );
   };
@@ -486,7 +549,7 @@ export function HomePage({ settings }: HomePageProps) {
       const refreshed = await api.verifyCard(activeCardKey);
       setCardInfo(refreshed);
       setPage(1);
-      await loadDashboardData(activeCardKey, 1, searchQuery);
+      await loadDashboardData(activeCardKey, 1, searchQuery, { silent: true });
 
       const submittedCount = res.submitted?.length ?? 0;
       const failedCount = res.failed?.length ?? 0;
@@ -496,22 +559,32 @@ export function HomePage({ settings }: HomePageProps) {
         setDuplicateNotice('');
         setActiveTab('tasks');
         pushToast(
-          `Submitted ${submittedCount} task(s)${
-            failedCount ? `, ${failedCount} failed` : ''
-          }`,
+          failedCount
+            ? t('submitted_tasks_partial_toast', {
+                count: submittedCount,
+                failed: failedCount,
+              })
+            : t('submitted_tasks_toast', { count: submittedCount }),
           'success'
         );
       } else {
         pushToast(
-          res.failed?.[0]?.reason ||
-            res.failed?.[0]?.message ||
-            res.message ||
-            'No tasks were submitted.',
+          localizeUpstreamMessage(
+            res.failed?.[0]?.reason ||
+              res.failed?.[0]?.message ||
+              res.message,
+            lang
+          ) || t('no_tasks_submitted'),
           'error'
         );
       }
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : 'Submit failed', 'error');
+      pushToast(
+        err instanceof Error
+          ? localizeUpstreamMessage(err.message, lang)
+          : t('submit_failed'),
+        'error'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -523,10 +596,18 @@ export function HomePage({ settings }: HomePageProps) {
       const res = await api.cancelAccount(activeCardKey, accountId);
       const refreshed = await api.verifyCard(activeCardKey);
       setCardInfo(refreshed);
-      await loadDashboardData(activeCardKey, page, searchQuery);
-      pushToast(res.message || 'Cancelled task', 'info');
+      await loadDashboardData(activeCardKey, page, searchQuery, { silent: true });
+      pushToast(
+        localizeUpstreamMessage(res.message, lang) || t('cancelled_task_toast'),
+        'info'
+      );
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : 'Cancel failed', 'error');
+      pushToast(
+        err instanceof Error
+          ? localizeUpstreamMessage(err.message, lang)
+          : t('cancel_failed'),
+        'error'
+      );
     }
   };
 
@@ -549,9 +630,17 @@ export function HomePage({ settings }: HomePageProps) {
       a.download = 'ket_qua_link.txt';
       a.click();
       URL.revokeObjectURL(url);
-      pushToast(`Exported ${items.length} link(s)`, 'success');
+      pushToast(
+        t('exported_links_toast', { count: items.length }),
+        'success'
+      );
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : 'Export failed', 'error');
+      pushToast(
+        err instanceof Error
+          ? localizeUpstreamMessage(err.message, lang)
+          : t('export_failed'),
+        'error'
+      );
     }
   };
 
@@ -562,10 +651,10 @@ export function HomePage({ settings }: HomePageProps) {
 
   const currentPlan = plans.find((p) => String(p.id) === selectedPlanId);
   const linkPriceText = currentPlan?.link_quota
-    ? `${currentPlan.link_quota} quota / account`
+    ? t('quota_per_account', { quota: currentPlan.link_quota })
     : t('link_only_price');
   const subPriceText = currentPlan?.subscribe_quota
-    ? `${currentPlan.subscribe_quota} quota / account`
+    ? t('quota_per_account', { quota: currentPlan.subscribe_quota })
     : t('full_sub_price');
 
   // ===== SCREEN 1: HERO 2-COLUMN SPLIT =====
@@ -668,6 +757,8 @@ export function HomePage({ settings }: HomePageProps) {
       </main>
     );
   }
+
+  const isDashboardLoading = refreshing || tasksLoading;
 
   const quotaPct =
     cardInfo.total_quota_units > 0
@@ -790,11 +881,17 @@ export function HomePage({ settings }: HomePageProps) {
                     <Icon className="h-4 w-4 shrink-0" />
                     <span className="truncate">{label}</span>
                   </span>
-                  {badge !== undefined && (
-                    <Badge variant="neutral" className="shrink-0 px-1.5 py-0 font-mono text-[10px] sm:px-2 sm:text-[11px]">
-                      {badge}
-                    </Badge>
-                  )}
+                  {badge !== undefined &&
+                    (isDashboardLoading ? (
+                      <Skeleton className="h-4 w-7 shrink-0" />
+                    ) : (
+                      <Badge
+                        variant="neutral"
+                        className="shrink-0 px-1.5 py-0 font-mono text-[10px] sm:px-2 sm:text-[11px]"
+                      >
+                        {badge}
+                      </Badge>
+                    ))}
                 </button>
               );
             })}
@@ -808,9 +905,13 @@ export function HomePage({ settings }: HomePageProps) {
               <CardHeader className="flex flex-col gap-3 border-b-2 border-black bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                 <div className="flex items-center gap-2.5">
                   <CardTitle className="text-lg sm:text-xl">{t('my_tasks')}</CardTitle>
-                  <Badge variant="yellow" className="font-mono">
-                    {totalTaskCount}
-                  </Badge>
+                  {isDashboardLoading ? (
+                    <Skeleton className="h-6 w-9" />
+                  ) : (
+                    <Badge variant="yellow" className="font-mono">
+                      {totalTaskCount}
+                    </Badge>
+                  )}
                 </div>
                 <div className="flex w-full items-center gap-2 sm:w-auto">
                   <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
@@ -839,10 +940,10 @@ export function HomePage({ settings }: HomePageProps) {
               </CardHeader>
 
               <CardContent className="flex flex-1 flex-col gap-3.5 p-3.5 sm:gap-4 sm:p-5">
-                <QueueActivityHeatmap data={queueActivity} loading={refreshing} />
+                <QueueActivityHeatmap data={queueActivity} loading={isDashboardLoading} />
 
-                {refreshing ? (
-                  <div className="space-y-2.5" aria-busy="true" aria-label="Loading tasks">
+                {isDashboardLoading ? (
+                  <div className="space-y-2.5" aria-busy="true" aria-label={t('loading_tasks_aria')}>
                     {Array.from({ length: 3 }).map((_, idx) => (
                       <div
                         key={idx}
@@ -885,11 +986,13 @@ export function HomePage({ settings }: HomePageProps) {
                       const steps = Array.isArray(task.progress_steps)
                         ? task.progress_steps
                         : [];
-                      const timelineSummary = summarizeTimeline(steps);
-                      const fallbackDetail =
+                      const timelineSummary = summarizeTimeline(steps, lang);
+                      const fallbackDetail = localizeUpstreamMessage(
                         task.error_message ||
-                        task.progress_message ||
-                        task.message;
+                          task.progress_message ||
+                          task.message,
+                        lang
+                      );
                       const isExpanded = Boolean(expandedTaskIds[task.task_id]);
 
                       return (
@@ -904,7 +1007,7 @@ export function HomePage({ settings }: HomePageProps) {
                                 {displayEmail}
                               </strong>
                               <Badge variant={getStatusBadgeVariant(task.status)} className="shrink-0 text-[11px]">
-                                {task.status_text || task.status}
+                                {localizeStatusText(task, lang)}
                                 {task.queue_position !== undefined &&
                                   task.queue_position > 0 &&
                                   !isTerminalStatus(task.status) &&
@@ -930,7 +1033,7 @@ export function HomePage({ settings }: HomePageProps) {
                                   type="button"
                                   variant="destructive"
                                   size="sm"
-                                  aria-label="Cancel task"
+                                  aria-label={t('cancel_task_aria')}
                                   onClick={() => setPendingCancelTask(task)}
                                 >
                                   <XCircle className="h-3.5 w-3.5" />
@@ -951,7 +1054,7 @@ export function HomePage({ settings }: HomePageProps) {
                                   {steps.map((step, idx) => (
                                     <span
                                       key={step.key || `${task.task_id}-${idx}`}
-                                      title={`${idx + 1}. ${step.label}`}
+                                      title={`${idx + 1}. ${localizeStepLabel(step, lang)}`}
                                       className={cn(
                                         'h-2.5 flex-1 rounded-[2px] border border-black',
                                         step.state === 'done' && 'bg-nb-lime',
@@ -1010,7 +1113,9 @@ export function HomePage({ settings }: HomePageProps) {
                                       <span className="font-mono text-[10px]">
                                         {idx + 1}.
                                       </span>
-                                      <span className="truncate">{step.label}</span>
+                                      <span className="truncate">
+                                        {localizeStepLabel(step, lang)}
+                                      </span>
                                     </div>
                                   ))}
                                 </div>
@@ -1046,7 +1151,7 @@ export function HomePage({ settings }: HomePageProps) {
 
                 {totalPages > 1 && (
                   <nav
-                    aria-label="Task pagination"
+                    aria-label={t('pagination_aria')}
                     className="mt-auto flex items-center justify-between pt-2"
                   >
                     <Button
@@ -1109,7 +1214,7 @@ export function HomePage({ settings }: HomePageProps) {
                               key={String(plan.id)}
                               value={String(plan.id)}
                             >
-                              {plan.name}
+                              {localizePlanName(plan.name, lang)}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -1215,8 +1320,10 @@ export function HomePage({ settings }: HomePageProps) {
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono text-[11px] font-bold text-neutral-700">
-                        {quickStats.validCount} accounts · {quickStats.duplicateCount}{' '}
-                        dup
+                        {t('quick_stats_summary', {
+                          valid: quickStats.validCount,
+                          dup: quickStats.duplicateCount,
+                        })}
                       </span>
                       <Button
                         type="button"
@@ -1364,12 +1471,16 @@ export function HomePage({ settings }: HomePageProps) {
             const refreshed = await api.verifyCard(activeCardKey);
             setCardInfo(refreshed);
             pushToast(
-              `+${res.transferred_quota || '0'} quota recharged!`,
+              t('recharge_success_toast', {
+                quota: res.transferred_quota || '0',
+              }),
               'success'
             );
           } catch (err) {
             pushToast(
-              err instanceof Error ? err.message : 'Recharge failed',
+              err instanceof Error
+                ? localizeUpstreamMessage(err.message, lang)
+                : t('recharge_failed'),
               'error'
             );
             throw err;
