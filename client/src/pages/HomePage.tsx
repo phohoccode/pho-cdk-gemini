@@ -1,0 +1,1342 @@
+import * as React from 'react';
+import {
+  KeyRound,
+  Bell,
+  Plus,
+  RefreshCw,
+  Search,
+  Download,
+  Trash2,
+  Copy,
+  Send,
+  Sparkles,
+  XCircle,
+  ExternalLink,
+  CheckCircle2,
+  LayoutList,
+  PlusSquare,
+  ArrowRight,
+  LogOut,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Input, Textarea } from '@/components/ui/Input';
+import { Badge } from '@/components/ui/Badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/Select';
+import { Alert } from '@/components/ui/Alert';
+import { useToast } from '@/components/ui/Toast';
+import { useLanguage } from '@/contexts/LanguageContext';
+import {
+  api,
+  type CardInfo,
+  type ServicePlan,
+  type ServiceSettings,
+  type TaskItem,
+  type TaskProgressStep,
+  type QueueActivityData,
+} from '@/lib/api';
+import { parseQuickAccounts } from '@/lib/accountParser';
+import { QueueActivityHeatmap } from '@/components/dashboard/QueueActivityHeatmap';
+import { RechargeModal } from '@/components/modals/RechargeModal';
+import { TelegramModal } from '@/components/modals/TelegramModal';
+import { cn } from '@/lib/utils';
+
+interface HomePageProps {
+  settings: ServiceSettings;
+}
+
+interface AccountRow {
+  id: string;
+  email: string;
+  password: string;
+  twofa_key: string;
+}
+
+type WorkspaceTab = 'tasks' | 'create';
+
+const CARD_STORAGE_KEY = 'pho_active_card_key';
+
+function createEmptyRow(): AccountRow {
+  return {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    email: '',
+    password: '',
+    twofa_key: '',
+  };
+}
+
+function getStatusBadgeVariant(
+  status: string
+): 'lime' | 'yellow' | 'red' | 'cyan' | 'neutral' {
+  if (status === 'done' || status === 'success' || status === 'bind_success') {
+    return 'lime';
+  }
+  if (status === 'running') return 'cyan';
+  if (status === 'queued' || status === 'pending') return 'yellow';
+  if (status === 'bind_failed' || status === 'failed' || status === 'daohao') {
+    return 'red';
+  }
+  return 'neutral';
+}
+
+function isTerminalStatus(status: string): boolean {
+  return [
+    'done',
+    'success',
+    'bind_success',
+    'failed',
+    'bind_failed',
+    'daohao',
+    'cancelled',
+  ].includes(status);
+}
+
+function summarizeTimeline(steps: TaskProgressStep[]): string {
+  if (steps.length === 0) return '';
+  const doneCount = steps.filter((s) => s.state === 'done').length;
+  const activeStep = steps.find((s) => s.state === 'active');
+  const failedStep = steps.find(
+    (s) => s.state === 'failed' || s.state === 'cancelled'
+  );
+
+  if (activeStep) {
+    const idx = steps.indexOf(activeStep) + 1;
+    return `${idx}/${steps.length} · ${activeStep.label}`;
+  }
+  if (failedStep) {
+    const idx = steps.indexOf(failedStep) + 1;
+    return `${idx}/${steps.length} · ${failedStep.label}`;
+  }
+  if (doneCount === steps.length) {
+    return `${doneCount}/${steps.length} · ${steps[steps.length - 1].label}`;
+  }
+  return `${doneCount}/${steps.length}`;
+}
+
+export function HomePage({ settings }: HomePageProps) {
+  const { lang, t } = useLanguage();
+  const { pushToast } = useToast();
+
+  // Screen 1 vs Screen 2 state
+  const [cdkInput, setCdkInput] = React.useState(
+    () => localStorage.getItem(CARD_STORAGE_KEY) || ''
+  );
+  const [activeCardKey, setActiveCardKey] = React.useState<string | null>(null);
+  const [cardInfo, setCardInfo] = React.useState<CardInfo | null>(null);
+  const [verifying, setVerifying] = React.useState(false);
+
+  // Sidebar workspace tab
+  const [activeTab, setActiveTab] = React.useState<WorkspaceTab>('tasks');
+  const [expandedTaskIds, setExpandedTaskIds] = React.useState<Record<string, boolean>>({});
+
+  // Dashboard form state
+  const [plans, setPlans] = React.useState<ServicePlan[]>([]);
+  const [selectedPlanId, setSelectedPlanId] = React.useState('');
+  const [serviceType, setServiceType] = React.useState<'link_only' | 'subscribe'>(
+    'subscribe'
+  );
+  const [quickText, setQuickText] = React.useState('');
+  const [rows, setRows] = React.useState<AccountRow[]>([createEmptyRow()]);
+  const [duplicateNotice, setDuplicateNotice] = React.useState('');
+  const [submitting, setSubmitting] = React.useState(false);
+
+  // Tasks & Heatmap state
+  const [tasks, setTasks] = React.useState<TaskItem[]>([]);
+  const [totalTaskCount, setTotalTaskCount] = React.useState(0);
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [page, setPage] = React.useState(1);
+  const [totalPages, setTotalPages] = React.useState(1);
+  const [queueActivity, setQueueActivity] = React.useState<QueueActivityData | null>(
+    null
+  );
+
+  const pageRef = React.useRef(page);
+  const searchQueryRef = React.useRef(searchQuery);
+  pageRef.current = page;
+  searchQueryRef.current = searchQuery;
+
+  // Modals
+  const [rechargeOpen, setRechargeOpen] = React.useState(false);
+  const [telegramOpen, setTelegramOpen] = React.useState(false);
+
+  const quickStats = React.useMemo(() => parseQuickAccounts(quickText), [quickText]);
+
+  React.useEffect(() => {
+    if (
+      !settings.enable_link_only &&
+      serviceType === 'link_only' &&
+      settings.enable_subscribe
+    ) {
+      setServiceType('subscribe');
+    } else if (
+      !settings.enable_subscribe &&
+      serviceType === 'subscribe' &&
+      settings.enable_link_only
+    ) {
+      setServiceType('link_only');
+    }
+  }, [settings.enable_link_only, settings.enable_subscribe, serviceType]);
+
+  const loadDashboardData = React.useCallback(
+    async (cardKey: string, currentPage = 1, q = '') => {
+      const [tasksRes, activityRes] = await Promise.all([
+        api.listTasks(cardKey, currentPage, q, 8),
+        api.getQueueActivity(),
+      ]);
+      setTasks(tasksRes.tasks);
+      setTotalTaskCount(tasksRes.pagination.total);
+      setPage(tasksRes.pagination.page);
+      setTotalPages(tasksRes.pagination.total_pages);
+      setQueueActivity(activityRes);
+    },
+    []
+  );
+
+  // Initial plans + auto-restore card session
+  React.useEffect(() => {
+    api
+      .getPlans()
+      .then((res) => {
+        setPlans(res.plans);
+        if (res.plans.length > 0) {
+          setSelectedPlanId((prev) => prev || String(res.plans[0].id));
+        }
+      })
+      .catch(() => {});
+
+    const saved = localStorage.getItem(CARD_STORAGE_KEY);
+    if (saved) {
+      setVerifying(true);
+      api
+        .verifyCard(saved)
+        .then((info) => {
+          setActiveCardKey(saved.trim().toUpperCase());
+          setCardInfo(info);
+          setActiveTab(info.remaining_quota_units > 0 ? 'create' : 'tasks');
+          return loadDashboardData(saved.trim().toUpperCase(), 1, '');
+        })
+        .catch(() => {
+          localStorage.removeItem(CARD_STORAGE_KEY);
+        })
+        .finally(() => setVerifying(false));
+    }
+  }, [loadDashboardData]);
+
+  // Reload tasks when search or page changes
+  React.useEffect(() => {
+    if (!activeCardKey) return;
+    loadDashboardData(activeCardKey, page, searchQuery).catch(() => {});
+  }, [activeCardKey, page, searchQuery, loadDashboardData]);
+
+  // Poll / stream active tasks while any task is non-terminal
+  const activeTaskIdsKey = React.useMemo(
+    () =>
+      tasks
+        .filter((item) => !isTerminalStatus(item.status))
+        .map((item) => item.task_id)
+        .join(','),
+    [tasks]
+  );
+
+  React.useEffect(() => {
+    if (!activeCardKey || !activeTaskIdsKey) return;
+    const taskIds = activeTaskIdsKey.split(',').filter(Boolean);
+    const controller = new AbortController();
+    let stopped = false;
+
+    const startStream = async () => {
+      try {
+        const resp = await fetch('/api/stream', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'text/event-stream',
+          },
+          body: JSON.stringify({ card_key: activeCardKey, task_ids: taskIds }),
+          signal: controller.signal,
+        });
+        if (!resp.ok || !resp.body) return;
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (!stopped) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split('\n\n');
+          buffer = frames.pop() || '';
+
+          for (const frame of frames) {
+            const dataLine = frame
+              .split('\n')
+              .find((line) => line.startsWith('data:'));
+            if (!dataLine) continue;
+            try {
+              const payload = JSON.parse(dataLine.slice(5).trim());
+              if (payload?.task_id) {
+                setTasks((prev) =>
+                  prev.map((item) =>
+                    item.task_id === payload.task_id
+                      ? { ...item, ...payload }
+                      : item
+                  )
+                );
+                if (isTerminalStatus(payload.status)) {
+                  api.verifyCard(activeCardKey).then(setCardInfo).catch(() => {});
+                  api.getQueueActivity().then(setQueueActivity).catch(() => {});
+                }
+              }
+            } catch {
+              // ignore malformed SSE chunk
+            }
+          }
+        }
+      } catch {
+        // stream aborted or closed
+      }
+    };
+
+    startStream();
+
+    const fallbackTimer = setInterval(() => {
+      loadDashboardData(
+        activeCardKey,
+        pageRef.current,
+        searchQueryRef.current
+      ).catch(() => {});
+    }, 8000);
+
+    return () => {
+      stopped = true;
+      controller.abort();
+      clearInterval(fallbackTimer);
+    };
+  }, [activeCardKey, activeTaskIdsKey, loadDashboardData]);
+
+  const handleVerifyCard = async (e?: React.FormEvent, overrideKey?: string) => {
+    e?.preventDefault();
+    const key = (overrideKey ?? cdkInput).trim().toUpperCase();
+    if (!key) return;
+    setVerifying(true);
+    try {
+      const info = await api.verifyCard(key);
+      localStorage.setItem(CARD_STORAGE_KEY, key);
+      setCdkInput(key);
+      setActiveCardKey(key);
+      setCardInfo(info);
+      setActiveTab(info.remaining_quota_units > 0 ? 'create' : 'tasks');
+      setPage(1);
+      await loadDashboardData(key, 1, '');
+      pushToast(
+        info.is_used_up
+          ? info.message || `${info.masked_key} (0 / ${info.total_quota})`
+          : `${t('verify_card')}: ${info.masked_key}`,
+        info.is_used_up ? 'info' : 'success'
+      );
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : 'Card verification failed',
+        'error'
+      );
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const handleChangeCard = () => {
+    localStorage.removeItem(CARD_STORAGE_KEY);
+    setActiveCardKey(null);
+    setCardInfo(null);
+    setTasks([]);
+  };
+
+  const handleRefreshQuota = async () => {
+    if (!activeCardKey) return;
+    try {
+      const info = await api.verifyCard(activeCardKey);
+      setCardInfo(info);
+      await loadDashboardData(activeCardKey, page, searchQuery);
+      pushToast(t('refresh'), 'info');
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Refresh failed', 'error');
+    }
+  };
+
+  const handleSplitQuickAccounts = () => {
+    if (quickStats.accounts.length === 0) {
+      pushToast(t('account_list'), 'error');
+      return;
+    }
+    setRows(
+      quickStats.accounts.map((acc) => ({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        ...acc,
+      }))
+    );
+    if (quickStats.duplicateCount > 0) {
+      setDuplicateNotice(
+        `${quickStats.duplicateCount} duplicate(s) skipped: ${quickStats.duplicateEmails.join(', ')}`
+      );
+    } else {
+      setDuplicateNotice('');
+    }
+    pushToast(
+      `${quickStats.validCount} ${t('account_list').toLowerCase()}`,
+      'success'
+    );
+  };
+
+  const handleSubmitTasks = async () => {
+    if (!activeCardKey) return;
+
+    let candidateRows = rows.filter((r) => r.email.trim() || r.password.trim());
+    if (candidateRows.length === 0 && quickStats.accounts.length > 0) {
+      candidateRows = quickStats.accounts.map((a) => ({
+        id: `${Math.random()}`,
+        ...a,
+      }));
+      setRows(candidateRows);
+    }
+
+    if (candidateRows.length === 0) {
+      pushToast(t('no_tasks_desc'), 'error');
+      return;
+    }
+
+    const accountsText = candidateRows
+      .map((r) =>
+        [r.email.trim(), r.password.trim(), r.twofa_key.trim()]
+          .filter((part, idx) => idx < 2 || part !== '')
+          .join('|')
+      )
+      .join('\n');
+
+    setSubmitting(true);
+    try {
+      const planNumeric = Number(selectedPlanId);
+      const res = await api.submitTasks({
+        card_key: activeCardKey,
+        service_type: serviceType,
+        plan_id: selectedPlanId
+          ? Number.isFinite(planNumeric)
+            ? planNumeric
+            : selectedPlanId
+          : undefined,
+        accounts_text: accountsText,
+      });
+
+      const refreshed = await api.verifyCard(activeCardKey);
+      setCardInfo(refreshed);
+      setPage(1);
+      await loadDashboardData(activeCardKey, 1, searchQuery);
+
+      const submittedCount = res.submitted?.length ?? 0;
+      const failedCount = res.failed?.length ?? 0;
+      if (submittedCount > 0) {
+        setQuickText('');
+        setRows([createEmptyRow()]);
+        setDuplicateNotice('');
+        setActiveTab('tasks');
+        pushToast(
+          `Submitted ${submittedCount} task(s)${
+            failedCount ? `, ${failedCount} failed` : ''
+          }`,
+          'success'
+        );
+      } else {
+        pushToast(
+          res.failed?.[0]?.reason ||
+            res.failed?.[0]?.message ||
+            res.message ||
+            'No tasks were submitted.',
+          'error'
+        );
+      }
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Submit failed', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCancelAccount = async (accountId: string) => {
+    if (!activeCardKey || !accountId) return;
+    try {
+      const res = await api.cancelAccount(activeCardKey, accountId);
+      const refreshed = await api.verifyCard(activeCardKey);
+      setCardInfo(refreshed);
+      await loadDashboardData(activeCardKey, page, searchQuery);
+      pushToast(res.message || 'Cancelled task', 'info');
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Cancel failed', 'error');
+    }
+  };
+
+  const handleExportAll = async () => {
+    if (!activeCardKey) return;
+    try {
+      const res = await api.exportByCard(activeCardKey, searchQuery);
+      const items = res.accounts || [];
+      if (items.length === 0) {
+        pushToast(t('no_tasks'), 'info');
+        return;
+      }
+      const text = items
+        .map((i) => `${i.email || ''}\t${i.result_link || ''}`)
+        .join('\n');
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ket_qua_link.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+      pushToast(`Exported ${items.length} link(s)`, 'success');
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Export failed', 'error');
+    }
+  };
+
+  const handleOpenTelegram = async () => {
+    if (!activeCardKey) return;
+    try {
+      const bot = await api.getTelegramBot();
+      const username = String(bot.username || '').replace(/^@/, '');
+      if (bot.available && username) {
+        window.open(
+          `https://t.me/${username}?start=${encodeURIComponent(activeCardKey)}`,
+          '_blank',
+          'noopener,noreferrer'
+        );
+        return;
+      }
+    } catch {
+      // fallback to modal
+    }
+    setTelegramOpen(true);
+  };
+
+  const handleCopy = async (value: string) => {
+    await navigator.clipboard.writeText(value);
+    pushToast(t('copied'), 'success');
+  };
+
+  const currentPlan = plans.find((p) => String(p.id) === selectedPlanId);
+  const linkPriceText = currentPlan?.link_quota
+    ? `${currentPlan.link_quota} quota / account`
+    : t('link_only_price');
+  const subPriceText = currentPlan?.subscribe_quota
+    ? `${currentPlan.subscribe_quota} quota / account`
+    : t('full_sub_price');
+
+  // ===== SCREEN 1: HERO 2-COLUMN SPLIT =====
+  if (!activeCardKey || !cardInfo) {
+    const heroSteps = [
+      { num: '01', text: t('hero_step1'), bg: 'bg-nb-yellow' },
+      { num: '02', text: t('hero_step2'), bg: 'bg-nb-coral' },
+      { num: '03', text: t('hero_step3'), bg: 'bg-nb-lime' },
+    ];
+
+    return (
+      <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-3 py-5 sm:px-6 sm:py-10">
+        <div className="grid w-full grid-cols-1 items-stretch gap-4 sm:gap-6 lg:grid-cols-12">
+          <Card className="order-2 flex flex-col justify-between bg-white lg:order-1 lg:col-span-7">
+            <CardContent className="flex h-full flex-col justify-between gap-5 p-4 sm:gap-6 sm:p-8">
+              <div className="space-y-3 sm:space-y-4">
+                <Badge variant="yellow" className="px-2.5 py-0.5 font-mono text-[11px] sm:px-3 sm:py-1 sm:text-xs">
+                  {t('hero_badge')}
+                </Badge>
+                <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-4xl">
+                  {t('hero_title')}
+                </h1>
+                <p className="max-w-xl text-sm font-medium leading-relaxed text-neutral-700 sm:text-base">
+                  {t('hero_desc')}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
+                {heroSteps.map((step) => (
+                  <div
+                    key={step.num}
+                    className="flex items-center gap-3 rounded-[6px] border-2 border-black bg-background p-3 shadow-[3px_3px_0px_0px_#000] sm:flex-col sm:items-start sm:justify-between sm:gap-2.5 sm:p-3.5"
+                  >
+                    <span
+                      className={cn(
+                        'inline-flex h-7 w-10 shrink-0 items-center justify-center rounded-[4px] border-2 border-black font-mono text-xs font-bold',
+                        step.bg
+                      )}
+                    >
+                      {step.num}
+                    </span>
+                    <p className="text-xs font-bold leading-snug">{step.text}</p>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="order-1 flex flex-col overflow-hidden bg-white lg:order-2 lg:col-span-5">
+            <div className="flex items-center justify-between border-b-2 border-black bg-nb-yellow px-4 py-3 sm:px-6 sm:py-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-[5px] border-2 border-black bg-white shadow-[2px_2px_0px_0px_#000] sm:h-9 sm:w-9">
+                  <KeyRound className="h-4 w-4" />
+                </span>
+                <h2 className="text-base font-bold sm:text-lg">{t('enter_cdk')}</h2>
+              </div>
+              <Badge variant="neutral" className="font-mono text-[11px]">
+                CDK
+              </Badge>
+            </div>
+
+            <CardContent className="flex flex-1 flex-col justify-between gap-4 p-4 sm:gap-5 sm:p-6">
+              <form onSubmit={handleVerifyCard} className="space-y-4">
+                <div className="space-y-2">
+                  <label
+                    htmlFor="cdkInput"
+                    className="block text-xs font-bold uppercase tracking-wider text-neutral-700"
+                  >
+                    {t('card_key')}
+                  </label>
+                  <Input
+                    id="cdkInput"
+                    value={cdkInput}
+                    onChange={(e) => setCdkInput(e.target.value)}
+                    placeholder={t('cdk_placeholder')}
+                    className="h-12 font-mono text-sm uppercase shadow-[3px_3px_0px_0px_#000]"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </div>
+
+                <Button
+                  type="submit"
+                  variant="default"
+                  size="lg"
+                  disabled={verifying || !cdkInput.trim()}
+                  className="w-full justify-between px-5"
+                >
+                  <span>{verifying ? t('verifying') : t('verify_card')}</span>
+                  <ArrowRight className="h-5 w-5" />
+                </Button>
+              </form>
+
+              <div className="rounded-[5px] border-2 border-dashed border-black bg-background p-3.5 text-xs font-medium text-neutral-800">
+                {t('enter_to_start')}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </main>
+    );
+  }
+
+  const quotaPct =
+    cardInfo.total_quota_units > 0
+      ? Math.min(
+          100,
+          Math.round(
+            (cardInfo.remaining_quota_units / cardInfo.total_quota_units) * 100
+          )
+        )
+      : 0;
+
+  // ===== SCREEN 2: CLEAN SIDEBAR + SINGLE FOCUSED WORKSPACE =====
+  return (
+    <main className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
+      <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-12">
+        {/* LEFT SIDEBAR */}
+        <aside className="space-y-3 lg:sticky lg:top-20 lg:col-span-3 lg:space-y-4">
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between gap-2 border-b-2 border-black bg-nb-yellow px-3.5 py-2.5 sm:px-4">
+              <span className="truncate font-mono text-xs font-bold sm:text-sm">
+                {cardInfo.masked_key}
+              </span>
+              <button
+                type="button"
+                onClick={handleChangeCard}
+                className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border-2 border-black bg-white px-2 py-0.5 text-[11px] font-bold hover:bg-nb-coral cursor-pointer"
+              >
+                <LogOut className="h-3 w-3" />
+                <span>{t('change_card')}</span>
+              </button>
+            </div>
+
+            <CardContent className="space-y-3 p-3.5 sm:space-y-3.5 sm:p-4">
+              <div className="space-y-1.5">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-xs font-bold uppercase text-neutral-600">
+                    {t('remaining_quota')}
+                  </span>
+                  <span className="font-mono text-lg font-bold sm:text-xl">
+                    {cardInfo.remaining_quota}{' '}
+                    <span className="text-xs font-bold text-neutral-600">
+                      / {cardInfo.total_quota}
+                    </span>
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-[4px] border-2 border-black bg-background">
+                  <div
+                    className={cn(
+                      'h-full transition-all',
+                      quotaPct > 0 ? 'bg-nb-lime' : 'bg-nb-red'
+                    )}
+                    style={{ width: `${quotaPct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="yellow"
+                  size="sm"
+                  onClick={() => setRechargeOpen(true)}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{t('recharge')}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  onClick={handleRefreshQuota}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>{t('refresh')}</span>
+                </Button>
+              </div>
+
+              <Button
+                type="button"
+                variant="neutral"
+                size="sm"
+                onClick={handleOpenTelegram}
+                className="w-full"
+              >
+                <Bell className="h-3.5 w-3.5" />
+                <span>{t('telegram_notify')}</span>
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* 2-Tab View Switcher: Horizontal on mobile/tablet, vertical on desktop */}
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+            {[
+              {
+                id: 'tasks' as WorkspaceTab,
+                label: t('nav_tasks'),
+                icon: LayoutList,
+                badge: totalTaskCount,
+                activeBg: 'bg-nb-lime',
+              },
+              {
+                id: 'create' as WorkspaceTab,
+                label: t('nav_create'),
+                icon: PlusSquare,
+                activeBg: 'bg-nb-coral',
+              },
+            ].map(({ id, label, icon: Icon, badge, activeBg }) => {
+              const isActive = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveTab(id)}
+                  className={cn(
+                    'flex w-full items-center justify-between gap-1.5 rounded-[6px] border-2 border-black px-2.5 py-2.5 text-left text-xs font-bold transition-all cursor-pointer sm:px-3.5 sm:text-sm',
+                    isActive
+                      ? cn(activeBg, 'shadow-none translate-x-[2px] translate-y-[2px]')
+                      : 'bg-white shadow-[3px_3px_0px_0px_#000] hover:bg-nb-yellow/40'
+                  )}
+                >
+                  <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{label}</span>
+                  </span>
+                  {badge !== undefined && (
+                    <Badge variant="neutral" className="shrink-0 px-1.5 py-0 font-mono text-[10px] sm:px-2 sm:text-[11px]">
+                      {badge}
+                    </Badge>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+
+        {/* RIGHT WORKSPACE */}
+        <section className="min-w-0 lg:col-span-9">
+          {activeTab === 'tasks' ? (
+            <Card className="flex flex-col">
+              <CardHeader className="flex flex-col gap-3 border-b-2 border-black bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                <div className="flex items-center gap-2.5">
+                  <CardTitle className="text-lg sm:text-xl">{t('my_tasks')}</CardTitle>
+                  <Badge variant="yellow" className="font-mono">
+                    {totalTaskCount}
+                  </Badge>
+                </div>
+                <div className="flex w-full items-center gap-2 sm:w-auto">
+                  <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-600" />
+                    <Input
+                      value={searchQuery}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value);
+                        setPage(1);
+                      }}
+                      placeholder={t('search_account')}
+                      className="h-9 pl-8 text-xs"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="yellow"
+                    size="sm"
+                    onClick={handleExportAll}
+                    className="h-9 shrink-0 px-3"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>{t('export_all')}</span>
+                  </Button>
+                </div>
+              </CardHeader>
+
+              <CardContent className="flex flex-1 flex-col gap-3.5 p-3.5 sm:gap-4 sm:p-5">
+                <QueueActivityHeatmap data={queueActivity} />
+
+                {tasks.length === 0 ? (
+                  <div className="flex flex-1 flex-col items-center justify-center rounded-[6px] border-2 border-dashed border-black bg-background px-6 py-14 text-center">
+                    <CheckCircle2 className="mb-3 h-10 w-10 text-neutral-700" />
+                    <p className="text-base font-bold">{t('no_tasks')}</p>
+                    <p className="mt-1 text-xs font-medium text-neutral-600">
+                      {t('no_tasks_desc')}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {tasks.map((task) => {
+                      const displayEmail =
+                        task.email || task.account || task.task_id;
+                      const cancelId = task.account_id || task.task_id;
+                      const steps = Array.isArray(task.progress_steps)
+                        ? task.progress_steps
+                        : [];
+                      const timelineSummary = summarizeTimeline(steps);
+                      const fallbackDetail =
+                        task.error_message ||
+                        task.progress_message ||
+                        task.message;
+                      const isExpanded = Boolean(expandedTaskIds[task.task_id]);
+
+                      return (
+                        <div
+                          key={task.task_id}
+                          className="rounded-[6px] border-2 border-black bg-white p-3 shadow-[3px_3px_0px_0px_#000] sm:p-3.5"
+                        >
+                          {/* Row 1: Email + Status + Actions */}
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:gap-2">
+                              <strong className="min-w-0 max-w-full truncate font-mono text-xs sm:text-sm">
+                                {displayEmail}
+                              </strong>
+                              <Badge variant={getStatusBadgeVariant(task.status)} className="shrink-0 text-[11px]">
+                                {task.status_text || task.status}
+                                {task.queue_position !== undefined &&
+                                  task.queue_position > 0 &&
+                                  !isTerminalStatus(task.status) &&
+                                  ` #${task.queue_position}`}
+                              </Badge>
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {task.result_link && (
+                                <Button
+                                  type="button"
+                                  variant="lime"
+                                  size="sm"
+                                  onClick={() => handleCopy(task.result_link!)}
+                                >
+                                  <Copy className="h-3.5 w-3.5" />
+                                  <span className="hidden sm:inline">{t('copy_link')}</span>
+                                </Button>
+                              )}
+                              {(task.status === 'queued' ||
+                                task.status === 'pending') && (
+                                <Button
+                                  type="button"
+                                  variant="destructive"
+                                  size="sm"
+                                  aria-label="Cancel task"
+                                  onClick={() => handleCancelAccount(cancelId)}
+                                >
+                                  <XCircle className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Row 2: Compact 1-line Segmented Timeline */}
+                          {steps.length > 0 ? (
+                            <div className="mt-2.5 space-y-2">
+                              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+                                <div
+                                  className="flex w-full items-center gap-1 sm:flex-1"
+                                  role="progressbar"
+                                  aria-label={timelineSummary}
+                                >
+                                  {steps.map((step, idx) => (
+                                    <span
+                                      key={step.key || `${task.task_id}-${idx}`}
+                                      title={`${idx + 1}. ${step.label}`}
+                                      className={cn(
+                                        'h-2.5 flex-1 rounded-[2px] border border-black',
+                                        step.state === 'done' && 'bg-nb-lime',
+                                        step.state === 'active' &&
+                                          'bg-nb-cyan animate-pulse',
+                                        (step.state === 'failed' ||
+                                          step.state === 'cancelled') &&
+                                          'bg-nb-red',
+                                        step.state === 'pending' && 'bg-background'
+                                      )}
+                                    />
+                                  ))}
+                                </div>
+
+                                <div className="flex w-full items-center justify-between gap-2 text-xs font-bold text-neutral-800 sm:w-auto sm:justify-end">
+                                  <span className="truncate font-mono text-[11px]">
+                                    {timelineSummary}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedTaskIds((prev) => ({
+                                        ...prev,
+                                        [task.task_id]: !prev[task.task_id],
+                                      }))
+                                    }
+                                    className="inline-flex shrink-0 items-center gap-0.5 rounded border border-black bg-background px-1.5 py-0.5 text-[10px] font-bold hover:bg-nb-yellow cursor-pointer"
+                                  >
+                                    <span>
+                                      {lang === 'vi' ? 'Chi tiết' : 'Steps'}
+                                    </span>
+                                    {isExpanded ? (
+                                      <ChevronUp className="h-3 w-3" />
+                                    ) : (
+                                      <ChevronDown className="h-3 w-3" />
+                                    )}
+                                  </button>
+                                </div>
+                              </div>
+
+                              {isExpanded && (
+                                <div className="grid grid-cols-2 gap-1.5 rounded-[5px] border border-black bg-background p-2 sm:grid-cols-3 md:grid-cols-4">
+                                  {steps.map((step, idx) => (
+                                    <div
+                                      key={step.key || `${task.task_id}-exp-${idx}`}
+                                      className={cn(
+                                        'flex items-center gap-1.5 rounded-[3px] border border-black px-2 py-1 text-[11px] font-bold',
+                                        step.state === 'done' && 'bg-nb-lime/70',
+                                        step.state === 'active' && 'bg-nb-cyan/70',
+                                        (step.state === 'failed' ||
+                                          step.state === 'cancelled') &&
+                                          'bg-nb-red/70',
+                                        step.state === 'pending' && 'bg-white text-neutral-600'
+                                      )}
+                                    >
+                                      <span className="font-mono text-[10px]">
+                                        {idx + 1}.
+                                      </span>
+                                      <span className="truncate">{step.label}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            fallbackDetail && (
+                              <p className="mt-1.5 text-xs font-medium text-neutral-700">
+                                {fallbackDetail}
+                              </p>
+                            )
+                          )}
+
+                          {/* Row 3: Result link if present */}
+                          {task.result_link && (
+                            <div className="mt-2.5 flex items-center gap-2 rounded-[4px] border border-black bg-nb-yellow/40 px-2.5 py-1.5 font-mono text-xs">
+                              <a
+                                href={task.result_link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="truncate text-blue-800 underline"
+                              >
+                                {task.result_link}
+                              </a>
+                              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {totalPages > 1 && (
+                  <nav
+                    aria-label="Task pagination"
+                    className="mt-auto flex items-center justify-between pt-2"
+                  >
+                    <Button
+                      type="button"
+                      variant="neutral"
+                      size="sm"
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      {t('task_prev')}
+                    </Button>
+                    <span className="font-mono text-xs font-bold" aria-live="polite">
+                      {t('page_of', { page, total: totalPages })}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="neutral"
+                      size="sm"
+                      disabled={page >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    >
+                      {t('task_next')}
+                    </Button>
+                  </nav>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 border-b-2 border-black bg-white p-3.5 sm:p-5">
+                <div className="min-w-0">
+                  <CardTitle className="text-lg sm:text-xl">{t('new_task')}</CardTitle>
+                  <CardDescription className="text-xs sm:text-sm">{t('select_service')}</CardDescription>
+                </div>
+                <Badge
+                  variant="yellow"
+                  className="shrink-0 whitespace-nowrap font-mono text-[11px] sm:text-xs"
+                >
+                  {serviceType === 'subscribe' ? subPriceText : linkPriceText}
+                </Badge>
+              </CardHeader>
+
+              <CardContent className="grid grid-cols-1 gap-5 p-3.5 sm:gap-6 sm:p-5 xl:grid-cols-12">
+                <div className="space-y-5 xl:col-span-5">
+                  {plans.length > 0 && (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold uppercase tracking-wider">
+                        {t('plan_label')}
+                      </label>
+                      <Select
+                        value={selectedPlanId}
+                        onValueChange={setSelectedPlanId}
+                      >
+                        <SelectTrigger className="bg-nb-yellow">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {plans.map((plan) => (
+                            <SelectItem
+                              key={String(plan.id)}
+                              value={String(plan.id)}
+                            >
+                              {plan.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider">
+                      {t('service_type')}
+                    </h4>
+                    <div className="space-y-2.5">
+                      {settings.enable_link_only && (
+                        <button
+                          type="button"
+                          onClick={() => setServiceType('link_only')}
+                          className={cn(
+                            'flex w-full items-start gap-3 rounded-[6px] border-2 border-black p-3.5 text-left transition-all cursor-pointer',
+                            serviceType === 'link_only'
+                              ? 'bg-nb-yellow shadow-none translate-x-[2px] translate-y-[2px]'
+                              : 'bg-white shadow-[3px_3px_0px_0px_#000] hover:bg-neutral-50'
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-black',
+                              serviceType === 'link_only' ? 'bg-black' : 'bg-white'
+                            )}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <strong className="text-sm">{t('link_only')}</strong>
+                              <Badge
+                                variant="neutral"
+                                className="font-mono text-[11px]"
+                              >
+                                {linkPriceText}
+                              </Badge>
+                            </div>
+                            <p className="mt-1 text-xs font-medium text-neutral-800">
+                              {t('link_only_desc')}
+                            </p>
+                          </div>
+                        </button>
+                      )}
+
+                      {settings.enable_subscribe && (
+                        <button
+                          type="button"
+                          onClick={() => setServiceType('subscribe')}
+                          className={cn(
+                            'flex w-full items-start gap-3 rounded-[6px] border-2 border-black p-3.5 text-left transition-all cursor-pointer',
+                            serviceType === 'subscribe'
+                              ? 'bg-main shadow-none translate-x-[2px] translate-y-[2px]'
+                              : 'bg-white shadow-[3px_3px_0px_0px_#000] hover:bg-neutral-50'
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-black',
+                              serviceType === 'subscribe' ? 'bg-black' : 'bg-white'
+                            )}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <strong className="text-sm">{t('full_sub')}</strong>
+                              <Badge
+                                variant="yellow"
+                                className="font-mono text-[11px]"
+                              >
+                                {subPriceText}
+                              </Badge>
+                            </div>
+                            <p className="mt-1 text-xs font-medium text-neutral-900">
+                              {t('full_sub_desc')}
+                            </p>
+                          </div>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 rounded-[6px] border-2 border-black bg-background p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="quickAccountInput"
+                        className="text-xs font-bold"
+                      >
+                        {t('quick_fill_title')}
+                      </label>
+                      <Badge variant="cyan" className="text-[11px]">
+                        {t('quick_fill_badge')}
+                      </Badge>
+                    </div>
+                    <Textarea
+                      id="quickAccountInput"
+                      rows={3}
+                      value={quickText}
+                      onChange={(e) => setQuickText(e.target.value)}
+                      placeholder={t('quick_fill_placeholder')}
+                      className="font-mono text-xs"
+                      spellCheck={false}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-bold text-neutral-700">
+                        {quickStats.validCount} accounts · {quickStats.duplicateCount}{' '}
+                        dup
+                      </span>
+                      <Button
+                        type="button"
+                        variant="yellow"
+                        size="sm"
+                        onClick={handleSplitQuickAccounts}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>{t('quick_fill_button')}</span>
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col justify-between space-y-4 xl:col-span-7">
+                  <div className="space-y-2">
+                    <div className="hidden sm:grid sm:grid-cols-[1fr_1fr_1fr_auto] sm:gap-1.5 sm:text-[11px] sm:font-bold sm:uppercase sm:text-neutral-700">
+                      <span>{t('email')}</span>
+                      <span>{t('password')}</span>
+                      <span>{t('twofa')}</span>
+                      <span className="w-8" />
+                    </div>
+
+                    <div className="max-h-72 space-y-2.5 overflow-y-auto pr-0.5 sm:space-y-2">
+                      {rows.map((row) => (
+                        <div
+                          key={row.id}
+                          className="grid grid-cols-[1fr_1fr_auto] items-center gap-1.5 rounded-[5px] border-2 border-black bg-background p-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
+                        >
+                          <Input
+                            value={row.email}
+                            onChange={(e) =>
+                              setRows((prev) =>
+                                prev.map((r) =>
+                                  r.id === row.id
+                                    ? { ...r, email: e.target.value }
+                                    : r
+                                )
+                              )
+                            }
+                            placeholder={t('email')}
+                            className="col-span-3 h-9 px-2 font-mono text-xs sm:col-span-1"
+                            spellCheck={false}
+                          />
+                          <Input
+                            value={row.password}
+                            onChange={(e) =>
+                              setRows((prev) =>
+                                prev.map((r) =>
+                                  r.id === row.id
+                                    ? { ...r, password: e.target.value }
+                                    : r
+                                )
+                              )
+                            }
+                            placeholder={t('password')}
+                            className="h-9 px-2 font-mono text-xs"
+                            spellCheck={false}
+                          />
+                          <Input
+                            value={row.twofa_key}
+                            onChange={(e) =>
+                              setRows((prev) =>
+                                prev.map((r) =>
+                                  r.id === row.id
+                                    ? { ...r, twofa_key: e.target.value }
+                                    : r
+                                )
+                              )
+                            }
+                            placeholder={t('twofa')}
+                            className="h-9 px-2 font-mono text-xs"
+                            spellCheck={false}
+                          />
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="icon"
+                            className="h-9 w-9"
+                            title={t('remove_row')}
+                            onClick={() =>
+                              setRows((prev) =>
+                                prev.length > 1
+                                  ? prev.filter((r) => r.id !== row.id)
+                                  : [createEmptyRow()]
+                              )
+                            }
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {duplicateNotice && (
+                      <p className="rounded-[5px] border-2 border-black bg-nb-yellow px-2.5 py-1.5 text-xs font-bold">
+                        {duplicateNotice}
+                      </p>
+                    )}
+
+                    <Button
+                      type="button"
+                      variant="neutral"
+                      size="sm"
+                      onClick={() => setRows((prev) => [...prev, createEmptyRow()])}
+                      className="w-full"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>{t('add_account')}</span>
+                    </Button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {settings.maintenance_mode && (
+                      <Alert variant="destructive" className="text-xs font-bold">
+                        {t('maintenance_mode')}
+                      </Alert>
+                    )}
+
+                    <Button
+                      type="button"
+                      variant="lime"
+                      size="lg"
+                      disabled={submitting || settings.maintenance_mode}
+                      onClick={handleSubmitTasks}
+                      className="w-full"
+                    >
+                      <Send className="h-4 w-4" />
+                      <span>{submitting ? t('submitting') : t('submit_task')}</span>
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </section>
+      </div>
+
+      <RechargeModal
+        open={rechargeOpen}
+        onOpenChange={setRechargeOpen}
+        onRecharge={async (sourceKey) => {
+          try {
+            const res = await api.redeemCard(activeCardKey, sourceKey);
+            const refreshed = await api.verifyCard(activeCardKey);
+            setCardInfo(refreshed);
+            pushToast(
+              `+${res.transferred_quota || '0'} quota recharged!`,
+              'success'
+            );
+          } catch (err) {
+            pushToast(
+              err instanceof Error ? err.message : 'Recharge failed',
+              'error'
+            );
+            throw err;
+          }
+        }}
+      />
+
+      <TelegramModal
+        open={telegramOpen}
+        onOpenChange={setTelegramOpen}
+        initialChatId=""
+        onSave={async () => {
+          pushToast('Telegram bot is currently unavailable on upstream.', 'info');
+        }}
+      />
+    </main>
+  );
+}

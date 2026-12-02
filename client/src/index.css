@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-main: var(--main);
+  --color-background: var(--background);
+  --color-secondary-background: var(--secondary-background);
+  --color-foreground: var(--foreground);
+  --color-main-foreground: var(--main-foreground);
+  --color-border: var(--border);
+  --color-overlay: var(--overlay);
+  --color-ring: var(--ring);
+
+  --color-nb-yellow: #ffe156;
+  --color-nb-lime: #7bf1a8;
+  --color-nb-coral: #ff8a5b;
+  --color-nb-pink: #ff99c8;
+  --color-nb-red: #ff6b6b;
+  --color-nb-cyan: #80edff;
+
+  --spacing-boxShadowX: 4px;
+  --spacing-boxShadowY: 4px;
+  --spacing-reverseBoxShadowX: -4px;
+  --spacing-reverseBoxShadowY: -4px;
+
+  --radius-base: 6px;
+  --shadow-shadow: var(--shadow);
+
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --background: #faf4e8;
+  --secondary-background: #ffffff;
+  --foreground: #111111;
+  --main-foreground: #111111;
+  --main: #ff8a5b;
+  --border: #111111;
+  --ring: #111111;
+  --overlay: rgba(17, 17, 17, 0.72);
+  --shadow: 4px 4px 0px 0px var(--border);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--background);
+    color: var(--foreground);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--background);
+    background-image: radial-gradient(#1111111f 1.25px, transparent 1.25px);
+    background-size: 22px 22px;
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.shadow-nb {
+  box-shadow: 4px 4px 0px 0px #111111;
+}
+
+.shadow-nb-sm {
+  box-shadow: 2px 2px 0px 0px #111111;
+}
+
+.shadow-nb-lg {
+  box-shadow: 6px 6px 0px 0px #111111;
+}
+
+@keyframes pulse-dot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.75;
+  }
+}
+
+.animate-pulse-dot {
+  animation: pulse-dot 1.8s ease-in-out infinite;
+}
