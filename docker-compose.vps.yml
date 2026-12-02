@@ -1,0 +1,22 @@
+services:
+  pho-cdk:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pho-cdk
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      UPSTREAM_URL: "${UPSTREAM_URL:-https://renewgpt.online}"
+    volumes:
+      - pho_cdk_data:/app/server/data
+    networks:
+      - shared-proxy
+
+networks:
+  shared-proxy:
+    external: true
+    name: shared-proxy
+
+volumes:
+  pho_cdk_data:

@@ -19,7 +19,9 @@
 ├── client/                 # Frontend React + Vite + TypeScript + Tailwind CSS
 ├── server/                 # Backend Node.js + Express (Proxy & Local API)
 ├── Dockerfile              # Multi-stage Docker build (client dist + Node.js server)
-├── docker-compose.yml      # Cấu hình chạy container & volume cho VPS
+├── docker-compose.yml      # Chạy container độc lập (publish port)
+├── docker-compose.vps.yml  # Chạy sau Shared Nginx Proxy trên VPS (network shared-proxy)
+├── nginx/gem-phodev.conf   # Cấu hình Nginx mẫu cho domain gem.phodev.xyz
 ├── .env.example            # Mẫu biến môi trường triển khai
 └── package.json            # Scripts chạy đồng thời client & server
 ```
@@ -52,9 +54,22 @@ npm run build
 
 ## Triển khai lên VPS bằng Docker
 
+### 1. Chạy sau Shared Nginx Reverse Proxy (`/opt/shared-proxy`)
+
+```bash
+# Chạy container pho-cdk nối vào external network shared-proxy (không mở port public)
+docker compose -f docker-compose.vps.yml up -d --build
+
+# Copy cấu hình Nginx sang shared-proxy, kiểm tra syntax và reload Nginx
+cp nginx/gem-phodev.conf /opt/shared-proxy/nginx/conf.d/gem-phodev.conf
+docker exec <ten-container-nginx> nginx -t && docker exec <ten-container-nginx> nginx -s reload
+```
+
+### 2. Chạy độc lập (mở port trực tiếp)
+
 ```bash
 cp .env.example .env
-# Chỉnh sửa HOST_PORT (VD: 80 hoặc 3001 sau Nginx/Caddy) và UPSTREAM_URL nếu cần
+# Chỉnh sửa HOST_PORT (VD: 80 hoặc 3001) và UPSTREAM_URL nếu cần
 
 docker compose up -d --build
 ```
