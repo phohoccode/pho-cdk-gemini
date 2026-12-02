@@ -52,6 +52,7 @@ import {
 import { parseQuickAccounts } from '@/lib/accountParser';
 import { QueueActivityHeatmap } from '@/components/dashboard/QueueActivityHeatmap';
 import { RechargeModal } from '@/components/modals/RechargeModal';
+import { ConfirmModal } from '@/components/modals/ConfirmModal';
 import { cn } from '@/lib/utils';
 
 interface HomePageProps {
@@ -68,6 +69,7 @@ interface AccountRow {
 type WorkspaceTab = 'tasks' | 'create';
 
 const CARD_STORAGE_KEY = 'pho_active_card_key';
+const CARD_INFO_STORAGE_KEY = 'pho_cached_card_info';
 
 function createEmptyRow(): AccountRow {
   return {
@@ -171,6 +173,10 @@ export function HomePage({ settings }: HomePageProps) {
 
   // Modals
   const [rechargeOpen, setRechargeOpen] = React.useState(false);
+  const [pendingCancelTask, setPendingCancelTask] = React.useState<TaskItem | null>(
+    null
+  );
+  const [changeCardConfirmOpen, setChangeCardConfirmOpen] = React.useState(false);
 
   const quickStats = React.useMemo(() => parseQuickAccounts(quickText), [quickText]);
 
@@ -219,17 +225,39 @@ export function HomePage({ settings }: HomePageProps) {
 
     const saved = localStorage.getItem(CARD_STORAGE_KEY);
     if (saved) {
-      setVerifying(true);
+      const normalized = saved.trim().toUpperCase();
+      const cachedRaw = localStorage.getItem(CARD_INFO_STORAGE_KEY);
+      if (cachedRaw) {
+        try {
+          const cached = JSON.parse(cachedRaw) as CardInfo;
+          setActiveCardKey(normalized);
+          setCardInfo(cached);
+          setActiveTab(cached.remaining_quota_units > 0 ? 'create' : 'tasks');
+          loadDashboardData(normalized, 1, '').catch(() => {});
+        } catch {
+          // ignore corrupted cache
+        }
+      }
+
+      setVerifying(!cachedRaw);
       api
-        .verifyCard(saved)
+        .verifyCard(normalized)
         .then((info) => {
-          setActiveCardKey(saved.trim().toUpperCase());
+          localStorage.setItem(CARD_INFO_STORAGE_KEY, JSON.stringify(info));
+          setActiveCardKey(normalized);
           setCardInfo(info);
-          setActiveTab(info.remaining_quota_units > 0 ? 'create' : 'tasks');
-          return loadDashboardData(saved.trim().toUpperCase(), 1, '');
+          if (!cachedRaw) {
+            setActiveTab(info.remaining_quota_units > 0 ? 'create' : 'tasks');
+            return loadDashboardData(normalized, 1, '');
+          }
         })
-        .catch(() => {
-          localStorage.removeItem(CARD_STORAGE_KEY);
+        .catch((err) => {
+          const msg = err instanceof Error ? err.message : '';
+          const isTransient = msg.includes('Gioi han') || msg.includes('429') || msg.includes('502');
+          if (!isTransient && !cachedRaw) {
+            localStorage.removeItem(CARD_STORAGE_KEY);
+            localStorage.removeItem(CARD_INFO_STORAGE_KEY);
+          }
         })
         .finally(() => setVerifying(false));
     }
@@ -336,6 +364,7 @@ export function HomePage({ settings }: HomePageProps) {
     try {
       const info = await api.verifyCard(key);
       localStorage.setItem(CARD_STORAGE_KEY, key);
+      localStorage.setItem(CARD_INFO_STORAGE_KEY, JSON.stringify(info));
       setCdkInput(key);
       setActiveCardKey(key);
       setCardInfo(info);
@@ -360,6 +389,7 @@ export function HomePage({ settings }: HomePageProps) {
 
   const handleChangeCard = () => {
     localStorage.removeItem(CARD_STORAGE_KEY);
+    localStorage.removeItem(CARD_INFO_STORAGE_KEY);
     setActiveCardKey(null);
     setCardInfo(null);
     setTasks([]);
@@ -547,7 +577,7 @@ export function HomePage({ settings }: HomePageProps) {
     ];
 
     return (
-      <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-3 py-5 sm:px-6 sm:py-10">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 items-center px-3 py-5 sm:px-6 sm:py-10">
         <div className="grid w-full grid-cols-1 items-stretch gap-4 sm:gap-6 lg:grid-cols-12">
           <Card className="order-2 flex flex-col justify-between bg-white lg:order-1 lg:col-span-7">
             <CardContent className="flex h-full flex-col justify-between gap-5 p-4 sm:gap-6 sm:p-8">
@@ -662,7 +692,7 @@ export function HomePage({ settings }: HomePageProps) {
               </span>
               <button
                 type="button"
-                onClick={handleChangeCard}
+                onClick={() => setChangeCardConfirmOpen(true)}
                 className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border-2 border-black bg-white px-2 py-0.5 text-[11px] font-bold hover:bg-nb-coral cursor-pointer"
               >
                 <LogOut className="h-3 w-3" />
@@ -852,7 +882,6 @@ export function HomePage({ settings }: HomePageProps) {
                     {tasks.map((task) => {
                       const displayEmail =
                         task.email || task.account || task.task_id;
-                      const cancelId = task.account_id || task.task_id;
                       const steps = Array.isArray(task.progress_steps)
                         ? task.progress_steps
                         : [];
@@ -902,7 +931,7 @@ export function HomePage({ settings }: HomePageProps) {
                                   variant="destructive"
                                   size="sm"
                                   aria-label="Cancel task"
-                                  onClick={() => handleCancelAccount(cancelId)}
+                                  onClick={() => setPendingCancelTask(task)}
                                 >
                                   <XCircle className="h-3.5 w-3.5" />
                                 </Button>
@@ -1204,14 +1233,14 @@ export function HomePage({ settings }: HomePageProps) {
 
                 <div className="flex flex-col justify-between space-y-4 xl:col-span-7">
                   <div className="space-y-2">
-                    <div className="hidden sm:grid sm:grid-cols-[1fr_1fr_1fr_auto] sm:gap-1.5 sm:text-[11px] sm:font-bold sm:uppercase sm:text-neutral-700">
+                    <div className="hidden sm:grid sm:grid-cols-[1fr_1fr_1fr_auto] sm:gap-1.5 sm:pr-1.5 sm:text-[11px] sm:font-bold sm:uppercase sm:text-neutral-700">
                       <span>{t('email')}</span>
                       <span>{t('password')}</span>
                       <span>{t('twofa')}</span>
-                      <span className="w-8" />
+                      <span className="w-9" />
                     </div>
 
-                    <div className="max-h-72 space-y-2.5 overflow-y-auto pr-0.5 sm:space-y-2">
+                    <div className="max-h-72 space-y-2.5 overflow-x-hidden overflow-y-auto py-1 pr-1.5 sm:space-y-2">
                       {rows.map((row) => (
                         <div
                           key={row.id}
@@ -1345,6 +1374,45 @@ export function HomePage({ settings }: HomePageProps) {
             );
             throw err;
           }
+        }}
+      />
+      <ConfirmModal
+        open={Boolean(pendingCancelTask)}
+        onOpenChange={(open) => {
+          if (!open) setPendingCancelTask(null);
+        }}
+        title={t('cancel_confirm_title')}
+        description={t('cancel_confirm_desc', {
+          email:
+            pendingCancelTask?.email ||
+            pendingCancelTask?.account ||
+            pendingCancelTask?.task_id ||
+            '',
+        })}
+        warningText={t('cancel_confirm_warning')}
+        confirmLabel={t('cancel_confirm_btn')}
+        cancelLabel={t('keep_btn')}
+        confirmVariant="destructive"
+        onConfirm={async () => {
+          if (!pendingCancelTask) return;
+          const id = pendingCancelTask.account_id || pendingCancelTask.task_id;
+          await handleCancelAccount(id);
+        }}
+      />
+
+      <ConfirmModal
+        open={changeCardConfirmOpen}
+        onOpenChange={setChangeCardConfirmOpen}
+        title={t('change_card_confirm_title')}
+        description={t('change_card_confirm_desc', {
+          card: cardInfo.masked_key,
+        })}
+        warningText={t('change_card_confirm_warning')}
+        confirmLabel={t('change_card_confirm_btn')}
+        cancelLabel={t('keep_btn')}
+        confirmVariant="yellow"
+        onConfirm={() => {
+          handleChangeCard();
         }}
       />
     </main>

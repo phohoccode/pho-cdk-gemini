@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, AlertTriangle } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/Dialog';
+import { Alert } from '@/components/ui/Alert';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -53,6 +54,10 @@ export function RechargeModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <Alert variant="warning" className="py-2.5 text-xs font-bold">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{t('recharge_warning')}</span>
+          </Alert>
           <div className="space-y-1.5">
             <label htmlFor="sourceCardInput" className="block text-sm font-bold">
               {t('source_card')}

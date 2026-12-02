@@ -8,15 +8,15 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-main text-black shadow-[4px_4px_0px_0px_#000] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none active:translate-x-[4px] active:translate-y-[4px] active:shadow-none',
+          'bg-main text-black shadow-[3px_3px_0px_0px_#000] hover:brightness-95 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none',
         yellow:
-          'bg-nb-yellow text-black shadow-[4px_4px_0px_0px_#000] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none active:translate-x-[4px] active:translate-y-[4px] active:shadow-none',
+          'bg-nb-yellow text-black shadow-[3px_3px_0px_0px_#000] hover:brightness-95 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none',
         lime:
-          'bg-nb-lime text-black shadow-[4px_4px_0px_0px_#000] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none active:translate-x-[4px] active:translate-y-[4px] active:shadow-none',
+          'bg-nb-lime text-black shadow-[3px_3px_0px_0px_#000] hover:brightness-95 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none',
         destructive:
-          'bg-nb-red text-black shadow-[4px_4px_0px_0px_#000] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none active:translate-x-[4px] active:translate-y-[4px] active:shadow-none',
+          'bg-nb-red text-black shadow-[3px_3px_0px_0px_#000] hover:brightness-95 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none',
         neutral:
-          'bg-white text-black shadow-[4px_4px_0px_0px_#000] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none active:translate-x-[4px] active:translate-y-[4px] active:shadow-none',
+          'bg-white text-black shadow-[3px_3px_0px_0px_#000] hover:bg-neutral-100 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none',
         noShadow: 'bg-white text-black hover:bg-main/30',
         ghost: 'border-transparent bg-transparent text-black hover:bg-black/10',
       },

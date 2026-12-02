@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Globe, Info, Zap } from 'lucide-react';
+import { Globe, Info } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useLanguage } from '@/contexts/LanguageContext';
 
@@ -17,9 +17,11 @@ export function Header({ onOpenGuide }: HeaderProps) {
           to="/"
           className="group flex shrink-0 items-center gap-2 text-black no-underline"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-[6px] border-2 border-black bg-nb-coral shadow-[2px_2px_0px_0px_#000] transition-transform group-hover:-translate-y-0.5 sm:h-9 sm:w-9">
-            <Zap className="h-4 w-4 fill-black sm:h-5 sm:w-5" />
-          </span>
+          <img
+            src="/favicon.svg"
+            alt="Pho CDK Logo"
+            className="h-8 w-8 transition-transform group-hover:-translate-y-0.5 sm:h-9 sm:w-9"
+          />
           <span className="text-base font-bold tracking-tight sm:text-xl">
             Pho CDK
           </span>
