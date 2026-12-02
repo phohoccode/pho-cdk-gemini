@@ -37,6 +37,7 @@ import {
   SelectValue,
 } from '@/components/ui/Select';
 import { Alert } from '@/components/ui/Alert';
+import { PasteButton } from '@/components/ui/PasteButton';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -179,6 +180,7 @@ export function HomePage({ settings }: HomePageProps) {
 
   const pageRef = React.useRef(page);
   const searchQueryRef = React.useRef(searchQuery);
+  const cdkInputRef = React.useRef<HTMLInputElement | null>(null);
   const loadSeqRef = React.useRef(0);
   const prevLoadedCardRef = React.useRef<string | null>(null);
   pageRef.current = page;
@@ -725,15 +727,28 @@ export function HomePage({ settings }: HomePageProps) {
                   >
                     {t('card_key')}
                   </label>
-                  <Input
-                    id="cdkInput"
-                    value={cdkInput}
-                    onChange={(e) => setCdkInput(e.target.value)}
-                    placeholder={t('cdk_placeholder')}
-                    className="h-12 font-mono text-sm uppercase shadow-[3px_3px_0px_0px_#000]"
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
+                  <div className="relative">
+                    <Input
+                      ref={cdkInputRef}
+                      id="cdkInput"
+                      value={cdkInput}
+                      onChange={(e) => setCdkInput(e.target.value)}
+                      placeholder={t('cdk_placeholder')}
+                      className="h-12 pr-12 font-mono text-sm uppercase shadow-[3px_3px_0px_0px_#000]"
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                    <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
+                      <PasteButton
+                        size="md"
+                        onPaste={(text) => {
+                          setCdkInput(text.trim().toUpperCase());
+                          cdkInputRef.current?.focus();
+                        }}
+                        className="pointer-events-auto"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 <Button
@@ -1325,15 +1340,22 @@ export function HomePage({ settings }: HomePageProps) {
                           dup: quickStats.duplicateCount,
                         })}
                       </span>
-                      <Button
-                        type="button"
-                        variant="yellow"
-                        size="sm"
-                        onClick={handleSplitQuickAccounts}
-                      >
-                        <Sparkles className="h-3.5 w-3.5" />
-                        <span>{t('quick_fill_button')}</span>
-                      </Button>
+                      <div className="flex items-center gap-1.5">
+                        <PasteButton
+                          size="sm"
+                          onPaste={(text) => setQuickText(text)}
+                          className="h-9 w-9"
+                        />
+                        <Button
+                          type="button"
+                          variant="yellow"
+                          size="sm"
+                          onClick={handleSplitQuickAccounts}
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>{t('quick_fill_button')}</span>
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </div>

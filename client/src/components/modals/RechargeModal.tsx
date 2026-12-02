@@ -10,6 +10,7 @@ import {
 import { Alert } from '@/components/ui/Alert';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { PasteButton } from '@/components/ui/PasteButton';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 interface RechargeModalProps {
@@ -62,15 +63,24 @@ export function RechargeModal({
             <label htmlFor="sourceCardInput" className="block text-sm font-bold">
               {t('source_card')}
             </label>
-            <Input
-              id="sourceCardInput"
-              value={sourceKey}
-              onChange={(e) => setSourceKey(e.target.value)}
-              placeholder="PIXEL-RECH-1111-2222"
-              className="font-mono uppercase"
-              autoComplete="off"
-              spellCheck={false}
-            />
+            <div className="relative">
+              <Input
+                id="sourceCardInput"
+                value={sourceKey}
+                onChange={(e) => setSourceKey(e.target.value)}
+                placeholder="PIXEL-RECH-1111-2222"
+                className="pr-11 font-mono uppercase"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <div className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center">
+                <PasteButton
+                  size="sm"
+                  onPaste={(text) => setSourceKey(text.trim().toUpperCase())}
+                  className="pointer-events-auto"
+                />
+              </div>
+            </div>
           </div>
           <Button
             type="submit"

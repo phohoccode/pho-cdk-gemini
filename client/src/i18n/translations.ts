@@ -145,6 +145,10 @@ export const translations = {
     loading_tasks_aria: 'Đang tải danh sách task',
     cancel_task_aria: 'Huỷ tác vụ',
     pagination_aria: 'Phân trang tác vụ',
+    paste_action: 'Dán từ bộ nhớ tạm',
+    clipboard_pasted: 'Đã dán từ bộ nhớ tạm!',
+    clipboard_empty: 'Bộ nhớ tạm đang trống.',
+    clipboard_denied: 'Không thể đọc clipboard — hãy nhấn Ctrl+V để dán.',
   },
   en: {
     guide: 'Guide',
@@ -283,6 +287,10 @@ export const translations = {
     loading_tasks_aria: 'Loading tasks',
     cancel_task_aria: 'Cancel task',
     pagination_aria: 'Task pagination',
+    paste_action: 'Paste from clipboard',
+    clipboard_pasted: 'Pasted from clipboard!',
+    clipboard_empty: 'Clipboard is empty.',
+    clipboard_denied: 'Clipboard access denied — press Ctrl+V to paste.',
   },
 } as const;
 
