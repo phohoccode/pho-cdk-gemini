@@ -1209,114 +1209,116 @@ export function HomePage({ settings }: HomePageProps) {
                 </Badge>
               </CardHeader>
 
-              <CardContent className="grid grid-cols-1 gap-5 p-3.5 sm:gap-6 sm:p-5 xl:grid-cols-12">
-                <div className="space-y-5 xl:col-span-5">
-                  {plans.length > 0 && (
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-bold uppercase tracking-wider">
-                        {t('plan_label')}
-                      </label>
-                      <Select
-                        value={selectedPlanId}
-                        onValueChange={setSelectedPlanId}
-                      >
-                        <SelectTrigger className="bg-nb-yellow">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {plans.map((plan) => (
-                            <SelectItem
-                              key={String(plan.id)}
-                              value={String(plan.id)}
-                            >
-                              {localizePlanName(plan.name, lang)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <h4 className="text-xs font-bold uppercase tracking-wider">
-                      {t('service_type')}
-                    </h4>
-                    <div className="space-y-2.5">
-                      {settings.enable_link_only && (
-                        <button
-                          type="button"
-                          onClick={() => setServiceType('link_only')}
-                          className={cn(
-                            'flex w-full items-start gap-3 rounded-[6px] border-2 border-black p-3.5 text-left transition-all cursor-pointer',
-                            serviceType === 'link_only'
-                              ? 'bg-nb-yellow shadow-none translate-x-[2px] translate-y-[2px]'
-                              : 'bg-white shadow-[3px_3px_0px_0px_#000] hover:bg-neutral-50'
-                          )}
+              <CardContent className="space-y-5 p-3.5 sm:space-y-6 sm:p-5">
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch lg:gap-6">
+                  <div className="space-y-4 lg:col-span-5">
+                    {plans.length > 0 && (
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-bold uppercase tracking-wider">
+                          {t('plan_label')}
+                        </label>
+                        <Select
+                          value={selectedPlanId}
+                          onValueChange={setSelectedPlanId}
                         >
-                          <span
-                            className={cn(
-                              'mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-black',
-                              serviceType === 'link_only' ? 'bg-black' : 'bg-white'
-                            )}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <strong className="text-sm">{t('link_only')}</strong>
-                              <Badge
-                                variant="neutral"
-                                className="font-mono text-[11px]"
+                          <SelectTrigger className="bg-nb-yellow">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {plans.map((plan) => (
+                              <SelectItem
+                                key={String(plan.id)}
+                                value={String(plan.id)}
                               >
-                                {linkPriceText}
-                              </Badge>
-                            </div>
-                            <p className="mt-1 text-xs font-medium text-neutral-800">
-                              {t('link_only_desc')}
-                            </p>
-                          </div>
-                        </button>
-                      )}
+                                {localizePlanName(plan.name, lang)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
 
-                      {settings.enable_subscribe && (
-                        <button
-                          type="button"
-                          onClick={() => setServiceType('subscribe')}
-                          className={cn(
-                            'flex w-full items-start gap-3 rounded-[6px] border-2 border-black p-3.5 text-left transition-all cursor-pointer',
-                            serviceType === 'subscribe'
-                              ? 'bg-main shadow-none translate-x-[2px] translate-y-[2px]'
-                              : 'bg-white shadow-[3px_3px_0px_0px_#000] hover:bg-neutral-50'
-                          )}
-                        >
-                          <span
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-bold uppercase tracking-wider">
+                        {t('service_type')}
+                      </h4>
+                      <div className="space-y-2.5">
+                        {settings.enable_link_only && (
+                          <button
+                            type="button"
+                            onClick={() => setServiceType('link_only')}
                             className={cn(
-                              'mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-black',
-                              serviceType === 'subscribe' ? 'bg-black' : 'bg-white'
+                              'flex w-full items-start gap-3 rounded-[6px] border-2 border-black p-3.5 text-left transition-all cursor-pointer',
+                              serviceType === 'link_only'
+                                ? 'bg-nb-yellow shadow-none translate-x-[2px] translate-y-[2px]'
+                                : 'bg-white shadow-[3px_3px_0px_0px_#000] hover:bg-neutral-50'
                             )}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <strong className="text-sm">{t('full_sub')}</strong>
-                              <Badge
-                                variant="yellow"
-                                className="font-mono text-[11px]"
-                              >
-                                {subPriceText}
-                              </Badge>
+                          >
+                            <span
+                              className={cn(
+                                'mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-black',
+                                serviceType === 'link_only' ? 'bg-black' : 'bg-white'
+                              )}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <strong className="text-sm">{t('link_only')}</strong>
+                                <Badge
+                                  variant="neutral"
+                                  className="font-mono text-[11px]"
+                                >
+                                  {linkPriceText}
+                                </Badge>
+                              </div>
+                              <p className="mt-1 text-xs font-medium text-neutral-800">
+                                {t('link_only_desc')}
+                              </p>
                             </div>
-                            <p className="mt-1 text-xs font-medium text-neutral-900">
-                              {t('full_sub_desc')}
-                            </p>
-                          </div>
-                        </button>
-                      )}
+                          </button>
+                        )}
+
+                        {settings.enable_subscribe && (
+                          <button
+                            type="button"
+                            onClick={() => setServiceType('subscribe')}
+                            className={cn(
+                              'flex w-full items-start gap-3 rounded-[6px] border-2 border-black p-3.5 text-left transition-all cursor-pointer',
+                              serviceType === 'subscribe'
+                                ? 'bg-main shadow-none translate-x-[2px] translate-y-[2px]'
+                                : 'bg-white shadow-[3px_3px_0px_0px_#000] hover:bg-neutral-50'
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-black',
+                                serviceType === 'subscribe' ? 'bg-black' : 'bg-white'
+                              )}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <strong className="text-sm">{t('full_sub')}</strong>
+                                <Badge
+                                  variant="yellow"
+                                  className="font-mono text-[11px]"
+                                >
+                                  {subPriceText}
+                                </Badge>
+                              </div>
+                              <p className="mt-1 text-xs font-medium text-neutral-900">
+                                {t('full_sub_desc')}
+                              </p>
+                            </div>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
 
-                  <div className="space-y-2 rounded-[6px] border-2 border-black bg-background p-3">
+                  <div className="flex flex-col justify-between space-y-2.5 rounded-[6px] border-2 border-black bg-background p-3.5 lg:col-span-7">
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="quickAccountInput"
-                        className="text-xs font-bold"
+                        className="text-xs font-bold uppercase tracking-wider"
                       >
                         {t('quick_fill_title')}
                       </label>
@@ -1326,11 +1328,11 @@ export function HomePage({ settings }: HomePageProps) {
                     </div>
                     <Textarea
                       id="quickAccountInput"
-                      rows={3}
+                      rows={4}
                       value={quickText}
                       onChange={(e) => setQuickText(e.target.value)}
                       placeholder={t('quick_fill_placeholder')}
-                      className="font-mono text-xs"
+                      className="min-h-[112px] flex-1 font-mono text-xs"
                       spellCheck={false}
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1344,7 +1346,7 @@ export function HomePage({ settings }: HomePageProps) {
                         <PasteButton
                           size="sm"
                           onPaste={(text) => setQuickText(text)}
-                          className="h-9 w-9"
+                          className="h-8 w-8 shadow-[3px_3px_0px_0px_#000]"
                         />
                         <Button
                           type="button"
@@ -1360,21 +1362,33 @@ export function HomePage({ settings }: HomePageProps) {
                   </div>
                 </div>
 
-                <div className="flex flex-col justify-between space-y-4 xl:col-span-7">
+                <div className="space-y-3 border-t-2 border-black pt-5">
+                  <div className="flex items-center gap-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider">
+                      {t('account_list')}
+                    </h4>
+                    <Badge variant="yellow" className="font-mono text-[11px]">
+                      {rows.length}
+                    </Badge>
+                  </div>
+
                   <div className="space-y-2">
-                    <div className="hidden sm:grid sm:grid-cols-[1fr_1fr_1fr_auto] sm:gap-1.5 sm:pr-1.5 sm:text-[11px] sm:font-bold sm:uppercase sm:text-neutral-700">
+                    <div className="hidden md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto] md:gap-2 md:pr-1.5 md:text-[11px] md:font-bold md:uppercase md:text-neutral-700">
                       <span>{t('email')}</span>
                       <span>{t('password')}</span>
                       <span>{t('twofa')}</span>
-                      <span className="w-9" />
+                      <span className="w-10" />
                     </div>
 
-                    <div className="max-h-72 space-y-2.5 overflow-x-hidden overflow-y-auto py-1 pr-1.5 sm:space-y-2">
-                      {rows.map((row) => (
+                    <div className="max-h-96 space-y-2.5 overflow-x-hidden overflow-y-auto py-1 pr-1.5 md:max-h-72 md:space-y-2">
+                      {rows.map((row, idx) => (
                         <div
                           key={row.id}
-                          className="grid grid-cols-[1fr_1fr_auto] items-center gap-1.5 rounded-[5px] border-2 border-black bg-background p-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
+                          className="grid grid-cols-[1fr_auto] items-center gap-2 rounded-[6px] border-2 border-black bg-background p-2.5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto] md:gap-2 md:rounded-none md:border-0 md:bg-transparent md:p-0"
                         >
+                          <span className="col-start-1 row-start-1 inline-flex w-fit items-center rounded-[4px] border border-black bg-nb-yellow px-2 py-0.5 font-mono text-[11px] font-bold md:hidden">
+                            #{idx + 1}
+                          </span>
                           <Input
                             value={row.email}
                             onChange={(e) =>
@@ -1387,7 +1401,7 @@ export function HomePage({ settings }: HomePageProps) {
                               )
                             }
                             placeholder={t('email')}
-                            className="col-span-3 h-9 px-2 font-mono text-xs sm:col-span-1"
+                            className="col-span-2 row-start-2 h-10 px-2.5 font-mono text-xs md:col-span-1 md:col-start-1 md:row-start-1"
                             spellCheck={false}
                           />
                           <Input
@@ -1402,7 +1416,7 @@ export function HomePage({ settings }: HomePageProps) {
                               )
                             }
                             placeholder={t('password')}
-                            className="h-9 px-2 font-mono text-xs"
+                            className="col-span-2 row-start-3 h-10 px-2.5 font-mono text-xs md:col-span-1 md:col-start-2 md:row-start-1"
                             spellCheck={false}
                           />
                           <Input
@@ -1417,15 +1431,16 @@ export function HomePage({ settings }: HomePageProps) {
                               )
                             }
                             placeholder={t('twofa')}
-                            className="h-9 px-2 font-mono text-xs"
+                            className="col-span-2 row-start-4 h-10 px-2.5 font-mono text-xs md:col-span-1 md:col-start-3 md:row-start-1"
                             spellCheck={false}
                           />
                           <Button
                             type="button"
                             variant="destructive"
                             size="icon"
-                            className="h-9 w-9"
+                            className="col-start-2 row-start-1 h-8 w-8 md:col-start-4 md:row-start-1 md:h-10 md:w-10"
                             title={t('remove_row')}
+                            aria-label={t('remove_row')}
                             onClick={() =>
                               setRows((prev) =>
                                 prev.length > 1
@@ -1445,25 +1460,25 @@ export function HomePage({ settings }: HomePageProps) {
                         {duplicateNotice}
                       </p>
                     )}
+                  </div>
 
+                  {settings.maintenance_mode && (
+                    <Alert variant="destructive" className="text-xs font-bold">
+                      {t('maintenance_mode')}
+                    </Alert>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-12 sm:gap-3">
                     <Button
                       type="button"
                       variant="neutral"
-                      size="sm"
+                      size="lg"
                       onClick={() => setRows((prev) => [...prev, createEmptyRow()])}
-                      className="w-full"
+                      className="sm:col-span-4"
                     >
                       <Plus className="h-4 w-4" />
                       <span>{t('add_account')}</span>
                     </Button>
-                  </div>
-
-                  <div className="space-y-3">
-                    {settings.maintenance_mode && (
-                      <Alert variant="destructive" className="text-xs font-bold">
-                        {t('maintenance_mode')}
-                      </Alert>
-                    )}
 
                     <Button
                       type="button"
@@ -1471,7 +1486,7 @@ export function HomePage({ settings }: HomePageProps) {
                       size="lg"
                       disabled={submitting || settings.maintenance_mode}
                       onClick={handleSubmitTasks}
-                      className="w-full"
+                      className="sm:col-span-8"
                     >
                       <Send className="h-4 w-4" />
                       <span>{submitting ? t('submitting') : t('submit_task')}</span>

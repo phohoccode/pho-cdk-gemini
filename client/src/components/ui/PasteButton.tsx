@@ -54,7 +54,7 @@ export function PasteButton({
       aria-label={t('paste_action')}
       title={t('paste_action')}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-[4px] border-2 border-black bg-nb-yellow text-black shadow-[2px_2px_0px_0px_#000] transition-colors hover:bg-nb-lime active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
+        'inline-flex shrink-0 items-center justify-center rounded-[5px] border-2 border-black bg-nb-yellow text-black shadow-[2px_2px_0px_0px_#000] transition-colors hover:bg-nb-lime active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
         size === 'sm' ? 'h-7 w-7' : 'h-8 w-8',
         className
       )}
