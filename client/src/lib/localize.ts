@@ -55,6 +55,10 @@ const VI_STEP_LABEL_TO_KEY: Record<string, string> = Object.fromEntries(
 
 const MESSAGE_TRANSLATIONS: Array<{ vi: string; en: string }> = [
   {
+    vi: 'Không thể gắn phương thức thanh toán. Hãy xóa hồ sơ thanh toán hoặc rời nhóm gia đình rồi thử lại.',
+    en: 'Unable to attach payment method. Please delete your payment profiles or leave your family group and try again.',
+  },
+  {
     vi: 'Chưa bật Authenticator. Vui lòng bật xác minh hai bước bằng Authenticator cho tài khoản.',
     en: 'Authenticator 2FA is not enabled. Please enable 2-Step Verification with an Authenticator app for this account.',
   },
@@ -154,13 +158,21 @@ export function localizeStepLabel(
 
 /** Localizes upstream plan names such as "Giao thức thiết bị Xiaomi thật - 3 tháng". */
 export function localizePlanName(name: string, lang: Language): string {
-  if (lang === 'vi' || !name) return name;
+  if (!name) return name;
 
   let out = name.trim();
+  if (lang === 'vi') {
+    return out.replace(/Giao thức thiết bị Xiaomi thật/gi, 'Xiaomi máy thật');
+  }
+
   out = out.replace(
-    /Giao thức thiết bị Xiaomi thật\s*-\s*(\d+)\s*tháng/gi,
+    /(?:Giao thức thiết bị Xiaomi thật|Xiaomi máy thật)\s*-\s*(\d+)\s*tháng/gi,
     (_, months: string) =>
-      `Real Xiaomi Device Protocol - ${months} ${Number(months) === 1 ? 'Month' : 'Months'}`
+      `Real Xiaomi Device - ${months} ${Number(months) === 1 ? 'Month' : 'Months'}`
+  );
+  out = out.replace(
+    /(?:Giao thức thiết bị Xiaomi thật|Xiaomi máy thật)/gi,
+    'Real Xiaomi Device'
   );
   out = out.replace(
     /Giao thức\s*(\d+)\s*tháng/gi,

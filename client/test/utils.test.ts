@@ -52,12 +52,23 @@ describe('Client Utilities', () => {
       'Completed'
     );
     assert.equal(
+      localizePlanName('Giao thức thiết bị Xiaomi thật - 3 tháng', 'vi'),
+      'Xiaomi máy thật - 3 tháng'
+    );
+    assert.equal(
       localizePlanName('Giao thức thiết bị Xiaomi thật - 3 tháng', 'en'),
-      'Real Xiaomi Device Protocol - 3 Months'
+      'Real Xiaomi Device - 3 Months'
     );
     assert.equal(
       localizeUpstreamMessage('Đã hủy hàng chờ và hoàn lại lượt.', 'en'),
       'Removed from queue and refunded quota.'
+    );
+    assert.equal(
+      localizeUpstreamMessage(
+        'Không thể gắn phương thức thanh toán. Hãy xóa hồ sơ thanh toán hoặc rời nhóm gia đình rồi thử lại.',
+        'en'
+      ),
+      'Unable to attach payment method. Please delete your payment profiles or leave your family group and try again.'
     );
   });
 });

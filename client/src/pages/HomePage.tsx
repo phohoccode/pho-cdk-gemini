@@ -18,6 +18,7 @@ import {
   LogOut,
   ChevronDown,
   ChevronUp,
+  AlertCircle,
 } from 'lucide-react';
 import {
   Card,
@@ -99,6 +100,27 @@ function getStatusBadgeVariant(
     return 'red';
   }
   return 'neutral';
+}
+
+function isFailureStatus(status: string): boolean {
+  return ['failed', 'bind_failed', 'daohao'].includes(status);
+}
+
+function formatQuotaFromUnits(units: number): string {
+  return (units / 2).toFixed(1);
+}
+
+function formatTaskTime(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  const dd = d.getDate();
+  const mo = d.getMonth() + 1;
+  const yy = String(d.getFullYear()).slice(-2);
+  return `${hh}:${mm}:${ss} ${dd}/${mo}/${yy}`;
 }
 
 function isTerminalStatus(status: string): boolean {
@@ -999,29 +1021,82 @@ export function HomePage({ settings }: HomePageProps) {
                         ? task.progress_steps
                         : [];
                       const timelineSummary = summarizeTimeline(steps, lang);
-                      const fallbackDetail = localizeUpstreamMessage(
+                      const rawDetail =
                         task.error_message ||
-                          task.progress_message ||
-                          task.message,
-                        lang
+                        task.message ||
+                        (steps.length === 0 ? task.progress_message : '');
+                      const detailMessage = localizeUpstreamMessage(rawDetail, lang);
+                      const isFailure =
+                        Boolean(task.error_message) || isFailureStatus(task.status);
+                      const shouldShowDetail = Boolean(
+                        detailMessage &&
+                          (isFailure ||
+                            task.status === 'cancelled' ||
+                            steps.length === 0 ||
+                            (rawDetail !== 'Hoàn tất' &&
+                              rawDetail !== task.progress_message))
                       );
+                      const timeText = formatTaskTime(
+                        task.updated_at || task.created_at
+                      );
+                      const metaParts: string[] = [];
+                      if (task.service_type) {
+                        metaParts.push(
+                          task.service_type === 'link_only'
+                            ? t('link_only')
+                            : t('full_sub')
+                        );
+                      }
+                      if (task.plan_name) {
+                        metaParts.push(localizePlanName(task.plan_name, lang));
+                      }
+                      if (timeText) {
+                        metaParts.push(timeText);
+                      }
+                      if (
+                        typeof task.charged_units === 'number' &&
+                        task.charged_units > 0
+                      ) {
+                        metaParts.push(
+                          t('task_charged', {
+                            quota: formatQuotaFromUnits(task.charged_units),
+                          })
+                        );
+                      }
+                      if (
+                        typeof task.refunded_units === 'number' &&
+                        task.refunded_units > 0
+                      ) {
+                        metaParts.push(
+                          t('task_refunded', {
+                            quota: formatQuotaFromUnits(task.refunded_units),
+                          })
+                        );
+                      }
                       const isExpanded = Boolean(expandedTaskIds[task.task_id]);
 
                       return (
                         <div key={task.task_id} className="p-3.5 sm:px-5 sm:py-4">
                           {/* Row 1: Email + Status + Actions */}
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:gap-2">
-                              <strong className="min-w-0 max-w-full truncate font-mono text-xs sm:text-sm">
-                                {displayEmail}
-                              </strong>
-                              <Badge variant={getStatusBadgeVariant(task.status)} className="shrink-0 text-[11px]">
-                                {localizeStatusText(task, lang)}
-                                {task.queue_position !== undefined &&
-                                  task.queue_position > 0 &&
-                                  !isTerminalStatus(task.status) &&
-                                  ` #${task.queue_position}`}
-                              </Badge>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                <strong className="min-w-0 max-w-full truncate font-mono text-xs sm:text-sm">
+                                  {displayEmail}
+                                </strong>
+                                <Badge variant={getStatusBadgeVariant(task.status)} className="shrink-0 text-[11px]">
+                                  {localizeStatusText(task, lang)}
+                                  {task.queue_position !== undefined &&
+                                    task.queue_position > 0 &&
+                                    !isTerminalStatus(task.status) &&
+                                    ` #${task.queue_position}`}
+                                </Badge>
+                              </div>
+                              {metaParts.length > 0 && (
+                                <p className="font-mono text-[11px] font-medium text-neutral-600">
+                                  {metaParts.join(' · ')}
+                                </p>
+                              )}
                             </div>
 
                             <div className="flex shrink-0 items-center gap-1.5">
@@ -1051,8 +1126,27 @@ export function HomePage({ settings }: HomePageProps) {
                             </div>
                           </div>
 
+                          {/* Failure / status reason banner */}
+                          {shouldShowDetail && (
+                            <div
+                              className={cn(
+                                'mt-2.5 flex items-start gap-2 border-l-4 border-black px-3 py-2 text-xs leading-relaxed',
+                                isFailure
+                                  ? 'bg-nb-red/20 font-bold text-black'
+                                  : 'bg-neutral-100 font-medium text-neutral-800'
+                              )}
+                            >
+                              {isFailure ? (
+                                <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+                              ) : (
+                                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-neutral-700" />
+                              )}
+                              <span>{detailMessage}</span>
+                            </div>
+                          )}
+
                           {/* Row 2: Compact 1-line Segmented Timeline */}
-                          {steps.length > 0 ? (
+                          {steps.length > 0 && (
                             <div className="mt-2.5 space-y-2.5">
                               <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
                                 <div
@@ -1130,12 +1224,6 @@ export function HomePage({ settings }: HomePageProps) {
                                 </div>
                               )}
                             </div>
-                          ) : (
-                            fallbackDetail && (
-                              <p className="mt-1.5 text-xs font-medium text-neutral-700">
-                                {fallbackDetail}
-                              </p>
-                            )
                           )}
 
                           {/* Row 3: Result link if present */}
@@ -1537,7 +1625,9 @@ export function HomePage({ settings }: HomePageProps) {
         confirmVariant="destructive"
         onConfirm={async () => {
           if (!pendingCancelTask) return;
-          const id = pendingCancelTask.account_id || pendingCancelTask.task_id;
+          const id = String(
+            pendingCancelTask.account_id || pendingCancelTask.task_id
+          );
           await handleCancelAccount(id);
         }}
       />

@@ -149,6 +149,8 @@ export const translations = {
     clipboard_pasted: 'Đã dán từ bộ nhớ tạm!',
     clipboard_empty: 'Bộ nhớ tạm đang trống.',
     clipboard_denied: 'Không thể đọc clipboard — hãy nhấn Ctrl+V để dán.',
+    task_charged: 'đã trừ {quota}',
+    task_refunded: 'đã hoàn {quota}',
   },
   en: {
     guide: 'Guide',
@@ -291,6 +293,8 @@ export const translations = {
     clipboard_pasted: 'Pasted from clipboard!',
     clipboard_empty: 'Clipboard is empty.',
     clipboard_denied: 'Clipboard access denied — press Ctrl+V to paste.',
+    task_charged: 'charged {quota}',
+    task_refunded: 'refunded {quota}',
   },
 } as const;
 

@@ -39,7 +39,7 @@ export interface TaskProgressStep {
 
 export interface TaskItem {
   task_id: string;
-  account_id?: string;
+  account_id?: string | number;
   email?: string;
   account?: string;
   plan_name?: string;
@@ -53,7 +53,10 @@ export interface TaskItem {
   result_link?: string;
   message?: string;
   error_message?: string;
+  charged_units?: number;
+  refunded_units?: number;
   created_at?: string;
+  updated_at?: string;
 }
 
 export interface QueueActivityData {
