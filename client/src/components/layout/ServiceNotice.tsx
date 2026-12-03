@@ -23,7 +23,7 @@ export function ServiceNotice({
     <div className="mx-auto mt-4 w-full max-w-7xl px-4 sm:px-6">
       <aside
         aria-labelledby="serviceNoticeTitle"
-        className="flex flex-col justify-between gap-3 rounded-[5px] border-2 border-black bg-nb-yellow p-4 shadow-[4px_4px_0px_0px_#000] sm:flex-row sm:items-center"
+        className="flex flex-col justify-between gap-3 rounded-[6px] border-2 border-black bg-nb-yellow p-4 sm:flex-row sm:items-center"
       >
         <div className="flex items-start gap-3">
           <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border-2 border-black bg-white">

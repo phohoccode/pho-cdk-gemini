@@ -146,13 +146,13 @@ export function UsageGuideModal({
         </DialogHeader>
 
         {/* Quick 4-step workflow */}
-        <div className="space-y-2.5">
+        <div className="divide-y-2 divide-black overflow-hidden rounded-[6px] border-2 border-black bg-background">
           {steps.map((step) => (
             <div
               key={step.num}
-              className="flex items-start gap-3 rounded-[5px] border-2 border-black bg-background p-2.5 sm:p-3"
+              className="flex items-start gap-3 p-3 sm:p-3.5"
             >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border-2 border-black bg-nb-yellow text-xs font-bold shadow-[2px_2px_0px_0px_#000] sm:h-7 sm:w-7 sm:text-sm">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border-2 border-black bg-nb-yellow text-xs font-bold sm:h-7 sm:w-7 sm:text-sm">
                 {step.num}
               </span>
               <div>
@@ -166,18 +166,15 @@ export function UsageGuideModal({
         </div>
 
         {/* Detailed Account Preparation */}
-        <div className="space-y-3 rounded-[6px] border-2 border-black bg-white p-3.5 shadow-[3px_3px_0px_0px_#000]">
+        <div className="space-y-3 border-t-2 border-black pt-4">
           <div className="flex items-center gap-2 text-sm font-bold sm:text-base">
             <AlertCircle className="h-5 w-5 shrink-0 text-black" />
             <span>{t('guide_warning_title')}</span>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="divide-y-2 divide-black overflow-hidden rounded-[6px] border-2 border-black bg-background">
             {prepSections.map(({ icon: Icon, title, bg, links, items }) => (
-              <div
-                key={title}
-                className="overflow-hidden rounded-[5px] border-2 border-black bg-background"
-              >
+              <div key={title}>
                 <div
                   className={`flex flex-wrap items-center justify-between gap-2 border-b-2 border-black px-3 py-2 ${bg}`}
                 >
@@ -192,7 +189,7 @@ export function UsageGuideModal({
                         href={lnk.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-[4px] border border-black bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-black hover:bg-nb-yellow"
+                        className="inline-flex items-center gap-1 rounded-[4px] border border-black bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-black shadow-[2px_2px_0px_0px_#000] transition-all hover:bg-nb-yellow active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
                       >
                         <span>{lnk.label}</span>
                         <ExternalLink className="h-2.5 w-2.5" />
@@ -215,7 +212,7 @@ export function UsageGuideModal({
         </div>
 
         {/* Ack checkboxes */}
-        <div className="space-y-2 rounded-[5px] border-2 border-black bg-neutral-50 p-3">
+        <div className="space-y-2 border-t-2 border-black pt-3.5">
           <label className="flex cursor-pointer items-center gap-2.5 text-xs font-bold sm:text-sm">
             <Checkbox
               checked={acknowledged}

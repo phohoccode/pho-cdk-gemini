@@ -38,7 +38,7 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 grid-cols-1 gap-4 rounded-[5px] border-2 border-black bg-white p-4 shadow-[6px_6px_0px_0px_#000] max-h-[92vh] overflow-x-hidden overflow-y-auto sm:w-[calc(100%-2rem)] sm:p-6',
+        'fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 grid-cols-1 gap-4 rounded-[6px] border-2 border-black bg-white p-4 max-h-[92vh] overflow-x-hidden overflow-y-auto sm:w-[calc(100%-2rem)] sm:p-6',
         className
       )}
       {...props}
@@ -48,7 +48,7 @@ export const DialogContent = React.forwardRef<
         <DialogPrimitive.Close
           disabled={closeDisabled}
           aria-label="Close"
-          className="absolute right-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-[5px] border-2 border-black bg-white text-black shadow-[2px_2px_0px_0px_#000] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+          className="absolute right-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-[5px] border-2 border-black bg-white text-black shadow-[2px_2px_0px_0px_#000] transition-all hover:bg-neutral-100 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
         >
           <X className="h-4 w-4" />
         </DialogPrimitive.Close>

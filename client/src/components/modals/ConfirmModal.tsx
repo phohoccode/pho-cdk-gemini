@@ -50,7 +50,7 @@ export function ConfirmModal({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg sm:text-xl">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border-2 border-black bg-nb-red shadow-[2px_2px_0px_0px_#000]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] border-2 border-black bg-nb-red">
               <AlertTriangle className="h-4 w-4" />
             </span>
             <span>{title}</span>
@@ -64,7 +64,7 @@ export function ConfirmModal({
           </Alert>
         )}
 
-        <div className="grid grid-cols-2 gap-2.5 pt-1">
+        <div className="grid grid-cols-2 gap-2.5 border-t-2 border-black pt-3.5">
           <Button
             type="button"
             variant="neutral"

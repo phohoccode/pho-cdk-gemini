@@ -44,7 +44,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={toast.id}
             className={cn(
-              'flex items-center gap-2.5 rounded-[5px] border-2 border-black px-4 py-3 text-sm font-bold text-black shadow-[4px_4px_0px_0px_#000]',
+              'flex items-center gap-2.5 rounded-[5px] border-2 border-black px-4 py-3 text-sm font-bold text-black',
               toast.tone === 'success' && 'bg-nb-lime',
               toast.tone === 'error' && 'bg-nb-red',
               toast.tone === 'info' && 'bg-nb-yellow'

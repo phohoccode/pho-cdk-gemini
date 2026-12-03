@@ -36,7 +36,7 @@ export function QueueActivityHeatmap({
     <section
       aria-labelledby="queueActivityTitle"
       aria-busy={loading}
-      className="rounded-[6px] border-2 border-black bg-background px-3.5 py-2.5"
+      className="border-b-2 border-black bg-background px-3.5 py-3 sm:px-5"
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-baseline gap-2">

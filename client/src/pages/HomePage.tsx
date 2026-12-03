@@ -21,7 +21,6 @@ import {
 } from 'lucide-react';
 import {
   Card,
-  CardContent,
   CardHeader,
   CardTitle,
   CardDescription,
@@ -670,45 +669,43 @@ export function HomePage({ settings }: HomePageProps) {
     return (
       <main className="mx-auto flex w-full max-w-7xl flex-1 items-center px-3 py-5 sm:px-6 sm:py-10">
         <div className="grid w-full grid-cols-1 items-stretch gap-4 sm:gap-6 lg:grid-cols-12">
-          <Card className="order-2 flex flex-col justify-between bg-white lg:order-1 lg:col-span-7">
-            <CardContent className="flex h-full flex-col justify-between gap-5 p-4 sm:gap-6 sm:p-8">
-              <div className="space-y-3 sm:space-y-4">
-                <Badge variant="yellow" className="px-2.5 py-0.5 font-mono text-[11px] sm:px-3 sm:py-1 sm:text-xs">
-                  {t('hero_badge')}
-                </Badge>
-                <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-4xl">
-                  {t('hero_title')}
-                </h1>
-                <p className="max-w-xl text-sm font-medium leading-relaxed text-neutral-700 sm:text-base">
-                  {t('hero_desc')}
-                </p>
-              </div>
+          <Card className="order-2 flex flex-col justify-between overflow-hidden bg-white lg:order-1 lg:col-span-7">
+            <div className="space-y-3 p-4 sm:space-y-4 sm:p-8">
+              <Badge variant="yellow" className="px-2.5 py-0.5 font-mono text-[11px] sm:px-3 sm:py-1 sm:text-xs">
+                {t('hero_badge')}
+              </Badge>
+              <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-4xl">
+                {t('hero_title')}
+              </h1>
+              <p className="max-w-xl text-sm font-medium leading-relaxed text-neutral-700 sm:text-base">
+                {t('hero_desc')}
+              </p>
+            </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
-                {heroSteps.map((step) => (
-                  <div
-                    key={step.num}
-                    className="flex items-center gap-3 rounded-[6px] border-2 border-black bg-background p-3 shadow-[3px_3px_0px_0px_#000] sm:flex-col sm:items-start sm:justify-between sm:gap-2.5 sm:p-3.5"
+            <div className="grid grid-cols-1 divide-y-2 divide-black border-t-2 border-black bg-background sm:grid-cols-3 sm:divide-x-2 sm:divide-y-0">
+              {heroSteps.map((step) => (
+                <div
+                  key={step.num}
+                  className="flex items-center gap-3 p-3.5 sm:flex-col sm:items-start sm:justify-between sm:gap-2.5 sm:p-4"
+                >
+                  <span
+                    className={cn(
+                      'inline-flex h-7 w-10 shrink-0 items-center justify-center rounded-[4px] border-2 border-black font-mono text-xs font-bold',
+                      step.bg
+                    )}
                   >
-                    <span
-                      className={cn(
-                        'inline-flex h-7 w-10 shrink-0 items-center justify-center rounded-[4px] border-2 border-black font-mono text-xs font-bold',
-                        step.bg
-                      )}
-                    >
-                      {step.num}
-                    </span>
-                    <p className="text-xs font-bold leading-snug">{step.text}</p>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
+                    {step.num}
+                  </span>
+                  <p className="text-xs font-bold leading-snug">{step.text}</p>
+                </div>
+              ))}
+            </div>
           </Card>
 
           <Card className="order-1 flex flex-col overflow-hidden bg-white lg:order-2 lg:col-span-5">
             <div className="flex items-center justify-between border-b-2 border-black bg-nb-yellow px-4 py-3 sm:px-6 sm:py-4">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-[5px] border-2 border-black bg-white shadow-[2px_2px_0px_0px_#000] sm:h-9 sm:w-9">
+                <span className="flex h-8 w-8 items-center justify-center rounded-[5px] border-2 border-black bg-white sm:h-9 sm:w-9">
                   <KeyRound className="h-4 w-4" />
                 </span>
                 <h2 className="text-base font-bold sm:text-lg">{t('enter_cdk')}</h2>
@@ -718,55 +715,56 @@ export function HomePage({ settings }: HomePageProps) {
               </Badge>
             </div>
 
-            <CardContent className="flex flex-1 flex-col justify-between gap-4 p-4 sm:gap-5 sm:p-6">
-              <form onSubmit={handleVerifyCard} className="space-y-4">
-                <div className="space-y-2">
-                  <label
-                    htmlFor="cdkInput"
-                    className="block text-xs font-bold uppercase tracking-wider text-neutral-700"
-                  >
-                    {t('card_key')}
-                  </label>
-                  <div className="relative">
-                    <Input
-                      ref={cdkInputRef}
-                      id="cdkInput"
-                      value={cdkInput}
-                      onChange={(e) => setCdkInput(e.target.value)}
-                      placeholder={t('cdk_placeholder')}
-                      className="h-12 pr-12 font-mono text-sm uppercase shadow-[3px_3px_0px_0px_#000]"
-                      autoComplete="off"
-                      spellCheck={false}
+            <form
+              onSubmit={handleVerifyCard}
+              className="flex flex-1 flex-col justify-center space-y-4 p-4 sm:p-6"
+            >
+              <div className="space-y-2">
+                <label
+                  htmlFor="cdkInput"
+                  className="block text-xs font-bold uppercase tracking-wider text-neutral-700"
+                >
+                  {t('card_key')}
+                </label>
+                <div className="relative">
+                  <Input
+                    ref={cdkInputRef}
+                    id="cdkInput"
+                    value={cdkInput}
+                    onChange={(e) => setCdkInput(e.target.value)}
+                    placeholder={t('cdk_placeholder')}
+                    className="h-12 pr-12 font-mono text-sm uppercase"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                  <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
+                    <PasteButton
+                      size="md"
+                      onPaste={(text) => {
+                        setCdkInput(text.trim().toUpperCase());
+                        cdkInputRef.current?.focus();
+                      }}
+                      className="pointer-events-auto"
                     />
-                    <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
-                      <PasteButton
-                        size="md"
-                        onPaste={(text) => {
-                          setCdkInput(text.trim().toUpperCase());
-                          cdkInputRef.current?.focus();
-                        }}
-                        className="pointer-events-auto"
-                      />
-                    </div>
                   </div>
                 </div>
-
-                <Button
-                  type="submit"
-                  variant="default"
-                  size="lg"
-                  disabled={verifying || !cdkInput.trim()}
-                  className="w-full justify-between px-5"
-                >
-                  <span>{verifying ? t('verifying') : t('verify_card')}</span>
-                  <ArrowRight className="h-5 w-5" />
-                </Button>
-              </form>
-
-              <div className="rounded-[5px] border-2 border-dashed border-black bg-background p-3.5 text-xs font-medium text-neutral-800">
-                {t('enter_to_start')}
               </div>
-            </CardContent>
+
+              <Button
+                type="submit"
+                variant="default"
+                size="lg"
+                disabled={verifying || !cdkInput.trim()}
+                className="w-full justify-between px-5"
+              >
+                <span>{verifying ? t('verifying') : t('verify_card')}</span>
+                <ArrowRight className="h-5 w-5" />
+              </Button>
+            </form>
+
+            <div className="border-t-2 border-black bg-background px-4 py-3 text-xs font-medium text-neutral-800 sm:px-6">
+              {t('enter_to_start')}
+            </div>
           </Card>
         </div>
       </main>
@@ -789,8 +787,8 @@ export function HomePage({ settings }: HomePageProps) {
   return (
     <main className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
       <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-12">
-        {/* LEFT SIDEBAR */}
-        <aside className="space-y-3 lg:sticky lg:top-20 lg:col-span-3 lg:space-y-4">
+        {/* LEFT SIDEBAR: Single unified flat panel separated by 2px lines */}
+        <aside className="lg:sticky lg:top-20 lg:col-span-3">
           <Card className="overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b-2 border-black bg-nb-yellow px-3.5 py-2.5 sm:px-4">
               <span className="truncate font-mono text-xs font-bold sm:text-sm">
@@ -799,14 +797,14 @@ export function HomePage({ settings }: HomePageProps) {
               <button
                 type="button"
                 onClick={() => setChangeCardConfirmOpen(true)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border-2 border-black bg-white px-2 py-0.5 text-[11px] font-bold hover:bg-nb-coral cursor-pointer"
+                className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border-2 border-black bg-white px-2 py-0.5 text-[11px] font-bold shadow-[2px_2px_0px_0px_#000] transition-all hover:bg-nb-coral active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
               >
                 <LogOut className="h-3 w-3" />
                 <span>{t('change_card')}</span>
               </button>
             </div>
 
-            <CardContent className="space-y-3 p-3.5 sm:space-y-3.5 sm:p-4">
+            <div className="space-y-3 p-3.5 sm:space-y-3.5 sm:p-4">
               <div className="space-y-1.5">
                 <div className="flex items-baseline justify-between">
                   <span className="text-xs font-bold uppercase text-neutral-600">
@@ -859,64 +857,62 @@ export function HomePage({ settings }: HomePageProps) {
                   <span>{t('refresh')}</span>
                 </Button>
               </div>
-            </CardContent>
-          </Card>
+            </div>
 
-          {/* 2-Tab View Switcher: Horizontal on mobile/tablet, vertical on desktop */}
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
-            {[
-              {
-                id: 'tasks' as WorkspaceTab,
-                label: t('nav_tasks'),
-                icon: LayoutList,
-                badge: totalTaskCount,
-                activeBg: 'bg-nb-lime',
-              },
-              {
-                id: 'create' as WorkspaceTab,
-                label: t('nav_create'),
-                icon: PlusSquare,
-                activeBg: 'bg-nb-coral',
-              },
-            ].map(({ id, label, icon: Icon, badge, activeBg }) => {
-              const isActive = activeTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setActiveTab(id)}
-                  className={cn(
-                    'flex w-full items-center justify-between gap-1.5 rounded-[6px] border-2 border-black px-2.5 py-2.5 text-left text-xs font-bold transition-all cursor-pointer sm:px-3.5 sm:text-sm',
-                    isActive
-                      ? cn(activeBg, 'shadow-none translate-x-[2px] translate-y-[2px]')
-                      : 'bg-white shadow-[3px_3px_0px_0px_#000] hover:bg-nb-yellow/40'
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{label}</span>
-                  </span>
-                  {badge !== undefined &&
-                    (isDashboardLoading ? (
-                      <Skeleton className="h-4 w-7 shrink-0" />
-                    ) : (
-                      <Badge
-                        variant="neutral"
-                        className="shrink-0 px-1.5 py-0 font-mono text-[10px] sm:px-2 sm:text-[11px]"
-                      >
-                        {badge}
-                      </Badge>
-                    ))}
-                </button>
-              );
-            })}
-          </div>
+            {/* 2-Tab View Switcher integrated cleanly via divider lines */}
+            <div className="grid grid-cols-2 divide-x-2 divide-black border-t-2 border-black lg:grid-cols-1 lg:divide-x-0 lg:divide-y-2">
+              {[
+                {
+                  id: 'tasks' as WorkspaceTab,
+                  label: t('nav_tasks'),
+                  icon: LayoutList,
+                  badge: totalTaskCount,
+                  activeBg: 'bg-nb-lime',
+                },
+                {
+                  id: 'create' as WorkspaceTab,
+                  label: t('nav_create'),
+                  icon: PlusSquare,
+                  activeBg: 'bg-nb-coral',
+                },
+              ].map(({ id, label, icon: Icon, badge, activeBg }) => {
+                const isActive = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setActiveTab(id)}
+                    className={cn(
+                      'flex w-full items-center justify-between gap-1.5 px-3 py-2.5 text-left text-xs font-bold transition-colors cursor-pointer sm:px-4 sm:py-3 sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black',
+                      isActive ? activeBg : 'bg-white hover:bg-nb-yellow/40'
+                    )}
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{label}</span>
+                    </span>
+                    {badge !== undefined &&
+                      (isDashboardLoading ? (
+                        <Skeleton className="h-4 w-7 shrink-0" />
+                      ) : (
+                        <Badge
+                          variant="neutral"
+                          className="shrink-0 px-1.5 py-0 font-mono text-[10px] sm:px-2 sm:text-[11px]"
+                        >
+                          {badge}
+                        </Badge>
+                      ))}
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
         </aside>
 
         {/* RIGHT WORKSPACE */}
         <section className="min-w-0 lg:col-span-9">
           {activeTab === 'tasks' ? (
-            <Card className="flex flex-col">
+            <Card className="flex flex-col overflow-hidden">
               <CardHeader className="flex flex-col gap-3 border-b-2 border-black bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                 <div className="flex items-center gap-2.5">
                   <CardTitle className="text-lg sm:text-xl">{t('my_tasks')}</CardTitle>
@@ -954,16 +950,17 @@ export function HomePage({ settings }: HomePageProps) {
                 </div>
               </CardHeader>
 
-              <CardContent className="flex flex-1 flex-col gap-3.5 p-3.5 sm:gap-4 sm:p-5">
-                <QueueActivityHeatmap data={queueActivity} loading={isDashboardLoading} />
+              <QueueActivityHeatmap data={queueActivity} loading={isDashboardLoading} />
 
+              <div className="flex flex-1 flex-col">
                 {isDashboardLoading ? (
-                  <div className="space-y-2.5" aria-busy="true" aria-label={t('loading_tasks_aria')}>
+                  <div
+                    className="divide-y-2 divide-black"
+                    aria-busy="true"
+                    aria-label={t('loading_tasks_aria')}
+                  >
                     {Array.from({ length: 3 }).map((_, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-[6px] border-2 border-black bg-white p-3 shadow-[3px_3px_0px_0px_#000] sm:p-3.5"
-                      >
+                      <div key={idx} className="p-3.5 sm:px-5 sm:py-4">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <Skeleton className="h-4 w-44 sm:w-56" />
@@ -986,7 +983,7 @@ export function HomePage({ settings }: HomePageProps) {
                     ))}
                   </div>
                 ) : tasks.length === 0 ? (
-                  <div className="flex flex-1 flex-col items-center justify-center rounded-[6px] border-2 border-dashed border-black bg-background px-6 py-14 text-center">
+                  <div className="flex flex-1 flex-col items-center justify-center bg-background/60 px-6 py-14 text-center">
                     <CheckCircle2 className="mb-3 h-10 w-10 text-neutral-700" />
                     <p className="text-base font-bold">{t('no_tasks')}</p>
                     <p className="mt-1 text-xs font-medium text-neutral-600">
@@ -994,7 +991,7 @@ export function HomePage({ settings }: HomePageProps) {
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-2.5">
+                  <div className="divide-y-2 divide-black">
                     {tasks.map((task) => {
                       const displayEmail =
                         task.email || task.account || task.task_id;
@@ -1011,10 +1008,7 @@ export function HomePage({ settings }: HomePageProps) {
                       const isExpanded = Boolean(expandedTaskIds[task.task_id]);
 
                       return (
-                        <div
-                          key={task.task_id}
-                          className="rounded-[6px] border-2 border-black bg-white p-3 shadow-[3px_3px_0px_0px_#000] sm:p-3.5"
-                        >
+                        <div key={task.task_id} className="p-3.5 sm:px-5 sm:py-4">
                           {/* Row 1: Email + Status + Actions */}
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:gap-2">
@@ -1059,7 +1053,7 @@ export function HomePage({ settings }: HomePageProps) {
 
                           {/* Row 2: Compact 1-line Segmented Timeline */}
                           {steps.length > 0 ? (
-                            <div className="mt-2.5 space-y-2">
+                            <div className="mt-2.5 space-y-2.5">
                               <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
                                 <div
                                   className="flex w-full items-center gap-1 sm:flex-1"
@@ -1096,7 +1090,7 @@ export function HomePage({ settings }: HomePageProps) {
                                         [task.task_id]: !prev[task.task_id],
                                       }))
                                     }
-                                    className="inline-flex shrink-0 items-center gap-0.5 rounded border border-black bg-background px-1.5 py-0.5 text-[10px] font-bold hover:bg-nb-yellow cursor-pointer"
+                                    className="inline-flex shrink-0 items-center gap-0.5 rounded-[4px] border border-black bg-background px-1.5 py-0.5 text-[10px] font-bold shadow-[2px_2px_0px_0px_#000] transition-all hover:bg-nb-yellow active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
                                   >
                                     <span>
                                       {lang === 'vi' ? 'Chi tiết' : 'Steps'}
@@ -1111,7 +1105,7 @@ export function HomePage({ settings }: HomePageProps) {
                               </div>
 
                               {isExpanded && (
-                                <div className="grid grid-cols-2 gap-1.5 rounded-[5px] border border-black bg-background p-2 sm:grid-cols-3 md:grid-cols-4">
+                                <div className="grid grid-cols-2 gap-1.5 border-t border-black/20 pt-2.5 sm:grid-cols-3 md:grid-cols-4">
                                   {steps.map((step, idx) => (
                                     <div
                                       key={step.key || `${task.task_id}-exp-${idx}`}
@@ -1146,7 +1140,7 @@ export function HomePage({ settings }: HomePageProps) {
 
                           {/* Row 3: Result link if present */}
                           {task.result_link && (
-                            <div className="mt-2.5 flex items-center gap-2 rounded-[4px] border border-black bg-nb-yellow/40 px-2.5 py-1.5 font-mono text-xs">
+                            <div className="mt-2.5 flex items-center gap-2 border-l-4 border-black bg-nb-yellow/40 px-2.5 py-1.5 font-mono text-xs">
                               <a
                                 href={task.result_link}
                                 target="_blank"
@@ -1167,7 +1161,7 @@ export function HomePage({ settings }: HomePageProps) {
                 {totalPages > 1 && (
                   <nav
                     aria-label={t('pagination_aria')}
-                    className="mt-auto flex items-center justify-between pt-2"
+                    className="mt-auto flex items-center justify-between border-t-2 border-black px-3.5 py-3 sm:px-5"
                   >
                     <Button
                       type="button"
@@ -1192,10 +1186,10 @@ export function HomePage({ settings }: HomePageProps) {
                     </Button>
                   </nav>
                 )}
-              </CardContent>
+              </div>
             </Card>
           ) : (
-            <Card>
+            <Card className="overflow-hidden">
               <CardHeader className="flex flex-row items-center justify-between gap-2 border-b-2 border-black bg-white p-3.5 sm:p-5">
                 <div className="min-w-0">
                   <CardTitle className="text-lg sm:text-xl">{t('new_task')}</CardTitle>
@@ -1209,9 +1203,9 @@ export function HomePage({ settings }: HomePageProps) {
                 </Badge>
               </CardHeader>
 
-              <CardContent className="space-y-5 p-3.5 sm:space-y-6 sm:p-5">
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch lg:gap-6">
-                  <div className="space-y-4 lg:col-span-5">
+              <div className="divide-y-2 divide-black">
+                <div className="grid grid-cols-1 divide-y-2 divide-black lg:grid-cols-12 lg:items-stretch lg:divide-x-2 lg:divide-y-0">
+                  <div className="space-y-4 p-3.5 sm:p-5 lg:col-span-5">
                     {plans.length > 0 && (
                       <div className="space-y-1.5">
                         <label className="block text-xs font-bold uppercase tracking-wider">
@@ -1242,16 +1236,16 @@ export function HomePage({ settings }: HomePageProps) {
                       <h4 className="text-xs font-bold uppercase tracking-wider">
                         {t('service_type')}
                       </h4>
-                      <div className="space-y-2.5">
+                      <div className="divide-y-2 divide-black overflow-hidden rounded-[5px] border-2 border-black">
                         {settings.enable_link_only && (
                           <button
                             type="button"
                             onClick={() => setServiceType('link_only')}
                             className={cn(
-                              'flex w-full items-start gap-3 rounded-[6px] border-2 border-black p-3.5 text-left transition-all cursor-pointer',
+                              'flex w-full items-start gap-3 p-3.5 text-left transition-colors cursor-pointer',
                               serviceType === 'link_only'
-                                ? 'bg-nb-yellow shadow-none translate-x-[2px] translate-y-[2px]'
-                                : 'bg-white shadow-[3px_3px_0px_0px_#000] hover:bg-neutral-50'
+                                ? 'bg-nb-yellow'
+                                : 'bg-white hover:bg-neutral-50'
                             )}
                           >
                             <span
@@ -1282,10 +1276,10 @@ export function HomePage({ settings }: HomePageProps) {
                             type="button"
                             onClick={() => setServiceType('subscribe')}
                             className={cn(
-                              'flex w-full items-start gap-3 rounded-[6px] border-2 border-black p-3.5 text-left transition-all cursor-pointer',
+                              'flex w-full items-start gap-3 p-3.5 text-left transition-colors cursor-pointer',
                               serviceType === 'subscribe'
-                                ? 'bg-main shadow-none translate-x-[2px] translate-y-[2px]'
-                                : 'bg-white shadow-[3px_3px_0px_0px_#000] hover:bg-neutral-50'
+                                ? 'bg-main'
+                                : 'bg-white hover:bg-neutral-50'
                             )}
                           >
                             <span
@@ -1314,7 +1308,7 @@ export function HomePage({ settings }: HomePageProps) {
                     </div>
                   </div>
 
-                  <div className="flex flex-col justify-between space-y-2.5 rounded-[6px] border-2 border-black bg-background p-3.5 lg:col-span-7">
+                  <div className="flex flex-col justify-between space-y-2.5 bg-background/60 p-3.5 sm:p-5 lg:col-span-7">
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="quickAccountInput"
@@ -1346,7 +1340,7 @@ export function HomePage({ settings }: HomePageProps) {
                         <PasteButton
                           size="sm"
                           onPaste={(text) => setQuickText(text)}
-                          className="h-8 w-8 shadow-[3px_3px_0px_0px_#000]"
+                          className="h-8 w-8 shadow-[3px_3px_0px_0px_#000] active:translate-x-[3px] active:translate-y-[3px]"
                         />
                         <Button
                           type="button"
@@ -1362,7 +1356,7 @@ export function HomePage({ settings }: HomePageProps) {
                   </div>
                 </div>
 
-                <div className="space-y-3 border-t-2 border-black pt-5">
+                <div className="space-y-4 p-3.5 sm:p-5">
                   <div className="flex items-center gap-2">
                     <h4 className="text-xs font-bold uppercase tracking-wider">
                       {t('account_list')}
@@ -1380,11 +1374,11 @@ export function HomePage({ settings }: HomePageProps) {
                       <span className="w-10" />
                     </div>
 
-                    <div className="max-h-96 space-y-2.5 overflow-x-hidden overflow-y-auto py-1 pr-1.5 md:max-h-72 md:space-y-2">
+                    <div className="max-h-96 divide-y divide-black/20 overflow-x-hidden overflow-y-auto md:max-h-72 md:divide-black/15 md:pr-1.5">
                       {rows.map((row, idx) => (
                         <div
                           key={row.id}
-                          className="grid grid-cols-[1fr_auto] items-center gap-2 rounded-[6px] border-2 border-black bg-background p-2.5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto] md:gap-2 md:rounded-none md:border-0 md:bg-transparent md:p-0"
+                          className="grid grid-cols-[1fr_auto] items-center gap-2 py-2.5 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto] md:gap-2 md:py-2"
                         >
                           <span className="col-start-1 row-start-1 inline-flex w-fit items-center rounded-[4px] border border-black bg-nb-yellow px-2 py-0.5 font-mono text-[11px] font-bold md:hidden">
                             #{idx + 1}
@@ -1456,7 +1450,7 @@ export function HomePage({ settings }: HomePageProps) {
                     </div>
 
                     {duplicateNotice && (
-                      <p className="rounded-[5px] border-2 border-black bg-nb-yellow px-2.5 py-1.5 text-xs font-bold">
+                      <p className="border-l-4 border-black bg-nb-yellow px-3 py-2 text-xs font-bold">
                         {duplicateNotice}
                       </p>
                     )}
@@ -1468,7 +1462,7 @@ export function HomePage({ settings }: HomePageProps) {
                     </Alert>
                   )}
 
-                  <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-12 sm:gap-3">
+                  <div className="grid grid-cols-1 gap-2.5 border-t-2 border-black pt-4 sm:grid-cols-12 sm:gap-3">
                     <Button
                       type="button"
                       variant="neutral"
@@ -1493,7 +1487,7 @@ export function HomePage({ settings }: HomePageProps) {
                     </Button>
                   </div>
                 </div>
-              </CardContent>
+              </div>
             </Card>
           )}
         </section>
