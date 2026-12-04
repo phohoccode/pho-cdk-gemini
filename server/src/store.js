@@ -1,17 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+export { formatQuota } from './utils/cardFormat.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_DB_PATH = path.resolve(__dirname, '../data/db.json');
 
 export function getDbPath() {
   return process.env.DB_PATH ? path.resolve(process.env.DB_PATH) : DEFAULT_DB_PATH;
-}
-
-export function formatQuota(units) {
-  const value = Math.max(0, Number(units) || 0) / 2;
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
 function buildSeedQueueHistory() {

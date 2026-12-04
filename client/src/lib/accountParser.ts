@@ -2,6 +2,9 @@ export interface ParsedAccount {
   email: string;
   password: string;
   twofa_key: string;
+  verification_method?: 'authenticator' | 'backup_code';
+  backup_code_1?: string;
+  backup_code_2?: string;
 }
 
 export interface QuickParseStats {
@@ -32,10 +35,34 @@ export function splitAccountLine(rawLine: string): ParsedAccount | null {
   const cleaned = parts.map((p) => p.trim());
   const email = cleaned[0] || '';
   const password = cleaned[1] || '';
-  const twofa_key = cleaned.slice(2).join(' ').trim();
 
   if (!email) return null;
-  return { email, password, twofa_key };
+
+  if (cleaned.length >= 4 && /^\d{8}$/.test(cleaned[2]) && /^\d{8}$/.test(cleaned[3])) {
+    return {
+      email,
+      password,
+      twofa_key: `${cleaned[2]} ${cleaned[3]}`,
+      verification_method: 'backup_code',
+      backup_code_1: cleaned[2],
+      backup_code_2: cleaned[3],
+    };
+  }
+
+  const twofa_key = cleaned.slice(2).join(' ').trim();
+  const backupMatch = twofa_key.match(/^(\d{8})[\s,]+(\d{8})$/);
+  if (backupMatch) {
+    return {
+      email,
+      password,
+      twofa_key: `${backupMatch[1]} ${backupMatch[2]}`,
+      verification_method: 'backup_code',
+      backup_code_1: backupMatch[1],
+      backup_code_2: backupMatch[2],
+    };
+  }
+
+  return { email, password, twofa_key, verification_method: 'authenticator' };
 }
 
 export function parseQuickAccounts(rawText: string): QuickParseStats {

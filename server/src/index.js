@@ -5,9 +5,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { apiRouter } from './routes/api.js';
 import { createUpstreamProxy } from './routes/proxy.js';
+import { createG3mRouter } from './providers/g3m/index.js';
+import { createProviderRouter } from './providers/registry.js';
 import { store } from './store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_G3M_UPSTREAM_URL = 'https://subcription.online/api/v1/gemini-3m';
 
 export function createApp(options = {}) {
   const app = express();
@@ -15,20 +18,37 @@ export function createApp(options = {}) {
     options.upstreamUrl !== undefined
       ? options.upstreamUrl
       : (process.env.UPSTREAM_URL || '').trim();
+  const g3mUpstreamUrl =
+    options.g3mUpstreamUrl !== undefined
+      ? options.g3mUpstreamUrl
+      : (process.env.G3M_UPSTREAM_URL ?? DEFAULT_G3M_UPSTREAM_URL).trim();
 
   app.use(cors());
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/healthz', (_req, res) => {
-    res.json({ ok: true, mode: upstreamUrl ? 'proxy' : 'local' });
+    res.json({
+      ok: true,
+      mode: upstreamUrl ? 'proxy' : 'local',
+      g3mEnabled: Boolean(g3mUpstreamUrl),
+    });
   });
 
-  if (upstreamUrl) {
-    app.use('/api', createUpstreamProxy(upstreamUrl));
-  } else {
+  if (!upstreamUrl) {
     store.ensureLoaded();
-    app.use('/api', apiRouter);
   }
+
+  const legacyMiddleware = upstreamUrl ? createUpstreamProxy(upstreamUrl) : apiRouter;
+  const providers = [];
+  if (g3mUpstreamUrl) {
+    providers.push({
+      name: 'g3m',
+      matchKey: (key) => String(key || '').trim().toUpperCase().startsWith('G3M-'),
+      router: createG3mRouter(g3mUpstreamUrl, options.g3mOptions),
+    });
+  }
+
+  app.use('/api', createProviderRouter({ legacyMiddleware, providers }));
 
   const clientDist = path.resolve(__dirname, '../../client/dist');
   if (fs.existsSync(clientDist)) {

@@ -8,6 +8,7 @@ services:
     environment:
       PORT: 3001
       UPSTREAM_URL: "${UPSTREAM_URL:-https://renewgpt.online}"
+      G3M_UPSTREAM_URL: "${G3M_UPSTREAM_URL:-https://subcription.online/api/v1/gemini-3m}"
     volumes:
       - pho_cdk_data:/app/server/data
     networks:

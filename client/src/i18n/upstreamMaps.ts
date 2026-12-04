@@ -1,0 +1,293 @@
+export interface LocalizedPair {
+  vi: string;
+  en: string;
+}
+
+export const STATUS_LABELS: Record<string, LocalizedPair> = {
+  queued: { vi: 'Đang xếp hàng', en: 'Queued' },
+  pending: { vi: 'Đang xếp hàng', en: 'Queued' },
+  running: { vi: 'Đang xử lý', en: 'Running' },
+  done: { vi: 'Hoàn tất', en: 'Completed' },
+  success: { vi: 'Hoàn tất', en: 'Completed' },
+  bind_success: { vi: 'Đăng ký thành công', en: 'Subscribed' },
+  bind_failed: { vi: 'Lỗi thanh toán', en: 'Payment failed' },
+  failed: { vi: 'Thất bại', en: 'Failed' },
+  daohao: { vi: 'Tài khoản lỗi', en: 'Account invalid' },
+  cancelled: { vi: 'Đã huỷ', en: 'Cancelled' },
+};
+
+export const VI_STATUS_TEXT_TO_KEY: Record<string, string> = {
+  'đang xếp hàng': 'queued',
+  'đã xếp hàng': 'queued',
+  'đang chạy': 'running',
+  'đang xử lý': 'running',
+  'hoàn tất': 'done',
+  'hoàn thành': 'done',
+  'đăng ký thành công': 'bind_success',
+  'lỗi thanh toán': 'bind_failed',
+  'thất bại': 'failed',
+  'đã hủy': 'cancelled',
+  'đã huỷ': 'cancelled',
+};
+
+export const STEP_LABELS: Record<string, LocalizedPair> = {
+  queued: { vi: 'Đã xếp hàng', en: 'Queued' },
+  dispatched: { vi: 'Đã gửi sang hệ thống xử lý', en: 'Dispatched' },
+  proxy_setup: { vi: 'Thiết lập proxy', en: 'Proxy setup' },
+  login: { vi: 'Đăng nhập', en: 'Sign in' },
+  verify_2fa: { vi: 'Xác thực 2FA', en: 'Verify 2FA' },
+  post_login: { vi: 'Xử lý sau đăng nhập', en: 'Post-login check' },
+  checking_eligibility: {
+    vi: 'Kiểm tra điều kiện đăng ký',
+    en: 'Check eligibility',
+  },
+  extracting_link: { vi: 'Trích xuất link ưu đãi', en: 'Extract offer link' },
+  binding_card: { vi: 'Gắn phương thức thanh toán', en: 'Bind payment' },
+  subscribing: { vi: 'Gửi đăng ký', en: 'Submit subscription' },
+  completed: { vi: 'Hoàn tất', en: 'Completed' },
+  step_failed: { vi: 'Thất bại', en: 'Failed' },
+};
+
+export const VI_STEP_LABEL_TO_KEY: Record<string, string> = Object.fromEntries(
+  Object.entries(STEP_LABELS).map(([key, pair]) => [pair.vi.toLowerCase(), key])
+);
+
+export const MESSAGE_TRANSLATIONS: LocalizedPair[] = [
+  {
+    vi: 'Không thể gắn phương thức thanh toán. Hãy xóa hồ sơ thanh toán hoặc rời nhóm gia đình rồi thử lại.',
+    en: 'Unable to attach payment method. Please delete your payment profiles or leave your family group and try again.',
+  },
+  {
+    vi: 'Chưa bật Authenticator. Vui lòng bật xác minh hai bước bằng Authenticator cho tài khoản.',
+    en: 'Authenticator 2FA is not enabled. Please enable 2-Step Verification with an Authenticator app for this account.',
+  },
+  {
+    vi: 'Google yêu cầu xác minh người dùng. Hãy đăng nhập thủ công, liên kết số điện thoại rồi thử lại.',
+    en: 'Google requires user verification. Please sign in manually, link a phone number, and try again.',
+  },
+  {
+    vi: 'Đã hủy hàng chờ và hoàn lại lượt.',
+    en: 'Removed from queue and refunded quota.',
+  },
+  {
+    vi: 'Đã huỷ hàng chờ và hoàn lại lượt.',
+    en: 'Removed from queue and refunded quota.',
+  },
+  { vi: 'Thẻ đã hết lượt', en: 'Card quota exhausted' },
+  { vi: 'Đã sử dụng hết lượt', en: 'Card quota exhausted' },
+  { vi: 'Hoàn tất', en: 'Completed' },
+  { vi: 'Đã hủy', en: 'Cancelled' },
+  { vi: 'Đã huỷ', en: 'Cancelled' },
+  { vi: 'Thất bại', en: 'Failed' },
+  {
+    vi: 'Trích xuất liên kết ưu đãi thành công.',
+    en: 'Promo link extracted successfully.',
+  },
+  {
+    vi: 'Đăng ký gói thành công.',
+    en: 'Subscription activated successfully.',
+  },
+  {
+    vi: 'Gắn thẻ thanh toán thất bại (-0.5 lượt); đã trả về link ưu đãi.',
+    en: 'Payment binding failed (-0.5 quota); promo link returned.',
+  },
+  {
+    vi: 'Không thể hoàn tất bước xác minh đăng nhập.',
+    en: 'Authentication challenge could not be completed.',
+  },
+  { vi: 'Kích hoạt thành công', en: 'Activation completed' },
+  { vi: 'Đang xếp hàng', en: 'Queued' },
+  { vi: 'Đang chờ thiết bị xử lý', en: 'Waiting for a device' },
+  { vi: 'Đang chờ trong hàng đợi', en: 'Waiting in queue' },
+  { vi: 'Đang xử lý', en: 'Running' },
+  { vi: 'Đang đăng ký gói', en: 'Subscribing' },
+  { vi: 'Thất bại (Đã hoàn lại lượt)', en: 'Failed (Quota Refunded)' },
+  { vi: 'Đã huỷ (Đã hoàn lại lượt)', en: 'Cancelled (Quota Refunded)' },
+  {
+    vi: 'Không tìm thấy tài khoản Google; vui lòng kiểm tra lại địa chỉ email.',
+    en: 'Google account not found; please check the email address',
+  },
+];
+
+export const ERROR_CODE_LABELS: Record<string, LocalizedPair> = {
+  account_not_found: {
+    vi: 'Không tìm thấy tài khoản Google; vui lòng kiểm tra lại địa chỉ email.',
+    en: 'Google account not found; please check the email address.',
+  },
+  account_disabled: {
+    vi: 'Tài khoản Google đã bị vô hiệu hoá hoặc tạm khoá.',
+    en: 'Google account is disabled or locked.',
+  },
+  account_suspended: {
+    vi: 'Tài khoản Google đã bị tạm ngưng hoạt động.',
+    en: 'Google account is suspended.',
+  },
+  account_locked: {
+    vi: 'Tài khoản Google đang bị khoá bảo mật.',
+    en: 'Google account is locked for security.',
+  },
+  phone_verification_required: {
+    vi: 'Google yêu cầu xác minh bằng số điện thoại.',
+    en: 'Google requires phone number verification.',
+  },
+  phone_required: {
+    vi: 'Google yêu cầu xác minh bằng số điện thoại.',
+    en: 'Google requires phone number verification.',
+  },
+  recovery_required: {
+    vi: 'Tài khoản yêu cầu xác minh khôi phục trước khi tiếp tục.',
+    en: 'Account requires recovery verification before continuing.',
+  },
+  family_group_exists: {
+    vi: 'Tài khoản đang thuộc Nhóm Gia đình (Family Group). Hãy rời nhóm gia đình rồi thử lại.',
+    en: 'Account belongs to a Family Group. Please leave the family group and try again.',
+  },
+  in_family_group: {
+    vi: 'Tài khoản đang thuộc Nhóm Gia đình (Family Group). Hãy rời nhóm gia đình rồi thử lại.',
+    en: 'Account belongs to a Family Group. Please leave the family group and try again.',
+  },
+  not_eligible: {
+    vi: 'Tài khoản không đủ điều kiện nhận ưu đãi này.',
+    en: 'Account is not eligible for this offer.',
+  },
+  ineligible: {
+    vi: 'Tài khoản không đủ điều kiện nhận ưu đãi này.',
+    en: 'Account is not eligible for this offer.',
+  },
+  offer_not_eligible: {
+    vi: 'Tài khoản không đủ điều kiện nhận ưu đãi này.',
+    en: 'Account is not eligible for this offer.',
+  },
+  region_not_supported: {
+    vi: 'Quốc gia/khu vực của tài khoản không hỗ trợ ưu đãi này.',
+    en: 'Account region/country is not supported for this offer.',
+  },
+  country_not_supported: {
+    vi: 'Quốc gia/khu vực của tài khoản không hỗ trợ ưu đãi này.',
+    en: 'Account region/country is not supported for this offer.',
+  },
+  payment_failed: {
+    vi: 'Thanh toán thất bại.',
+    en: 'Payment failed.',
+  },
+  card_declined: {
+    vi: 'Thẻ thanh toán bị từ chối.',
+    en: 'Payment card was declined.',
+  },
+  timeout: {
+    vi: 'Hết thời gian chờ xử lý tác vụ.',
+    en: 'Task processing timed out.',
+  },
+  task_timeout: {
+    vi: 'Hết thời gian chờ xử lý tác vụ.',
+    en: 'Task processing timed out.',
+  },
+  disabled_cdk: {
+    vi: 'Mã CDK đã bị vô hiệu hoá.',
+    en: 'CDK is disabled.',
+  },
+  wrong_product: {
+    vi: 'Mã CDK không thuộc gói Gemini 3 tháng.',
+    en: 'CDK does not belong to Gemini 3 Months.',
+  },
+  no_remaining_uses: {
+    vi: 'Thẻ đã hết lượt sử dụng.',
+    en: 'No remaining uses on this CDK.',
+  },
+  insufficient_quota: {
+    vi: 'Thẻ không đủ lượt còn lại.',
+    en: 'Insufficient remaining quota.',
+  },
+  wrong_password: {
+    vi: 'Sai mật khẩu tài khoản Google.',
+    en: 'Incorrect Google account password.',
+  },
+  '2fa_not_enabled': {
+    vi: 'Tài khoản chưa bật xác minh 2 bước (2FA).',
+    en: '2-Step Verification is not enabled on this account.',
+  },
+  invalid_2fa: {
+    vi: 'Mã 2FA / khoá bí mật hoặc backup code không hợp lệ.',
+    en: 'Valid 2FA credentials are required.',
+  },
+  captcha_blocked: {
+    vi: 'Google yêu cầu xác minh CAPTCHA / chống bot.',
+    en: 'Blocked by Google CAPTCHA verification.',
+  },
+  payment_profile_exists: {
+    vi: 'Tài khoản vẫn còn hồ sơ thanh toán (Payment Profile). Hãy xoá hết hồ sơ thanh toán rồi thử lại.',
+    en: 'Account still has an active payment profile. Please close all payment profiles and try again.',
+  },
+  google_one_already_active: {
+    vi: 'Tài khoản đã có gói Google One đang hoạt động.',
+    en: 'Google One subscription is already active on this account.',
+  },
+  login_notification_denied: {
+    vi: 'Thông báo xác nhận đăng nhập bị từ chối hoặc hết hạn.',
+    en: 'Login notification prompt was denied.',
+  },
+  backup_code_not_enabled: {
+    vi: 'Tài khoản chưa bật mã dự phòng (Backup codes).',
+    en: 'Backup codes are not enabled on this account.',
+  },
+  name_field_not_found: {
+    vi: 'Không tìm thấy trường nhập tên trong quá trình đăng ký.',
+    en: 'Name field was not found during activation.',
+  },
+  network_error: {
+    vi: 'Lỗi kết nối mạng từ thiết bị xử lý.',
+    en: 'Upstream network error occurred.',
+  },
+  unknown_error: {
+    vi: 'Lỗi không xác định khi xử lý tài khoản.',
+    en: 'An unknown error occurred while processing the account.',
+  },
+  rate_limited: {
+    vi: 'Vượt quá giới hạn tốc độ gửi yêu cầu. Vui lòng đợi một chút rồi thử lại.',
+    en: 'Rate limit exceeded. Please retry later.',
+  },
+  upstream_unavailable: {
+    vi: 'Hệ thống nguồn tạm thời không khả dụng.',
+    en: 'Upstream provider is temporarily unavailable.',
+  },
+  submission_outcome_unknown: {
+    vi: 'Không rõ trạng thái gửi lên hệ thống nguồn (timeout). Vui lòng kiểm tra lại tiến trình trước khi gửi lại.',
+    en: 'Submission outcome unknown due to timeout. Please check tasks before retrying.',
+  },
+  provider_status_unconfirmed: {
+    vi: 'Chưa thể làm mới trạng thái mới nhất từ hệ thống nguồn.',
+    en: 'Provider status is temporarily unconfirmed.',
+  },
+  active_tasks: {
+    vi: 'Không thể gộp/đổi thẻ khi vẫn còn task đang chờ hoặc đang xử lý.',
+    en: 'Cannot transform CDK while tasks are pending or running.',
+  },
+  refund_history: {
+    vi: 'Thẻ từng được gửi qua hệ thống hoàn tiền nên không thể gộp/đổi.',
+    en: 'CDK with refund history cannot be transformed.',
+  },
+  invalid_merge: {
+    vi: 'Danh sách thẻ gộp không hợp lệ hoặc bị trùng.',
+    en: 'Invalid or duplicate CDKs for merge.',
+  },
+  invalid_cdk: {
+    vi: 'Mã CDK không hợp lệ hoặc không tồn tại.',
+    en: 'Invalid or unknown CDK.',
+  },
+  invalid_email: {
+    vi: 'Địa chỉ email không hợp lệ.',
+    en: 'Invalid email address.',
+  },
+  missing_password: {
+    vi: 'Thiếu mật khẩu tài khoản.',
+    en: 'Missing account password.',
+  },
+  duplicate_email: {
+    vi: 'Email bị trùng trong danh sách gửi.',
+    en: 'Duplicate email in request.',
+  },
+  cancel_not_supported: {
+    vi: 'Nguồn G3M không hỗ trợ huỷ task sau khi đã gửi.',
+    en: 'G3M tasks cannot be cancelled once submitted.',
+  },
+};

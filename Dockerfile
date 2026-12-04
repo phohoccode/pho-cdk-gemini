@@ -15,6 +15,7 @@ WORKDIR /app/server
 ENV NODE_ENV=production
 ENV PORT=3001
 ENV UPSTREAM_URL=https://renewgpt.online
+ENV G3M_UPSTREAM_URL=https://subcription.online/api/v1/gemini-3m
 
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev

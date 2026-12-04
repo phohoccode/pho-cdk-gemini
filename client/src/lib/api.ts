@@ -1,106 +1,50 @@
-export interface CardInfo {
-  valid: boolean;
-  is_active: boolean;
-  is_used_up?: boolean;
-  message?: string;
-  masked_key: string;
-  remaining_quota: string;
-  total_quota: string;
-  remaining_quota_units: number;
-  total_quota_units: number;
-}
+import type {
+  CardInfo,
+  CdkProvider,
+  QueueActivityData,
+  ServicePlan,
+  ServiceSettings,
+  SubmitAccountPayload,
+  TaskItem,
+} from '../types/cdk.ts';
+import {
+  ApiError,
+  detectCdkProvider,
+  maskCardKey,
+  normalizeCardKeyInput,
+  requestJson,
+} from './http.ts';
+import {
+  normalizeQueueActivityResponse,
+  type RawQueueActivityResponse,
+} from './queueUtils.ts';
 
-export interface ServicePlan {
-  id: string | number;
-  name: string;
-  description?: string;
-  subscribe_units?: number;
-  link_units?: number;
-  subscribe_quota?: string;
-  link_quota?: string;
-  server_mode_text?: string;
-  is_active?: boolean;
-}
+export type {
+  AccountRow,
+  CardInfo,
+  CdkProvider,
+  G3mQueueSnapshot,
+  QueueActivityCell,
+  QueueActivityData,
+  ServicePlan,
+  ServiceSettings,
+  SubmitAccountPayload,
+  TaskItem,
+  TaskProgressStep,
+  VerificationMethod,
+  WorkspaceTab,
+} from '../types/cdk.ts';
 
-export interface ServiceSettings {
-  service_online: boolean;
-  maintenance_mode: boolean;
-  enable_link_only: boolean;
-  enable_subscribe: boolean;
-  announcement_enabled: boolean;
-  announcement_text: string;
-}
-
-export interface TaskProgressStep {
-  key?: string;
-  label: string;
-  state: 'done' | 'active' | 'pending' | 'failed' | 'cancelled' | string;
-}
-
-export interface TaskItem {
-  task_id: string;
-  account_id?: string | number;
-  email?: string;
-  account?: string;
-  plan_name?: string;
-  service_type?: 'link_only' | 'subscribe';
-  status: string;
-  status_text?: string;
-  progress_step?: string;
-  progress_message?: string;
-  progress_steps?: TaskProgressStep[];
-  queue_position?: number;
-  result_link?: string;
-  message?: string;
-  error_message?: string;
-  charged_units?: number;
-  refunded_units?: number;
-  created_at?: string;
-  updated_at?: string;
-}
-
-export interface QueueActivityData {
-  total: number;
-  max: number;
-  interval_minutes: number;
-  cells: Array<{
-    start_ms: number;
-    end_ms: number;
-    count: number;
-  }>;
-}
-
-export function maskCardKey(key: string): string {
-  const clean = key.trim();
-  if (clean.length <= 10) return clean;
-  return `${clean.slice(0, 6)}..${clean.slice(-4)}`;
-}
-
-async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options?.headers || {}),
-    },
-    ...options,
-  });
-
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(
-      data.detail || data.message || `Request failed (${res.status})`
-    );
-  }
-  return data as T;
-}
+export { ApiError, detectCdkProvider, maskCardKey, normalizeCardKeyInput };
 
 export const api = {
   verifyCard: async (card_key: string): Promise<CardInfo> => {
+    const provider = detectCdkProvider(card_key);
     const data = await requestJson<Partial<CardInfo> & { detail?: string; message?: string }>(
       '/api/verify-card',
       {
         method: 'POST',
-        body: JSON.stringify({ card_key }),
+        body: JSON.stringify({ card_key, provider }),
       }
     );
     const hasQuotaInfo = data.total_quota !== undefined && data.is_active !== false;
@@ -111,6 +55,9 @@ export const api = {
       valid: Boolean(data.valid),
       is_active: data.is_active !== false,
       is_used_up: !data.valid && hasQuotaInfo,
+      provider: data.provider || provider,
+      product: data.product,
+      queue: data.queue ?? null,
       message: data.message,
       masked_key: data.masked_key || maskCardKey(card_key),
       remaining_quota: String(data.remaining_quota ?? '0'),
@@ -141,76 +88,66 @@ export const api = {
     };
   },
 
-  getQueueActivity: async (): Promise<QueueActivityData> => {
-    const raw = await requestJson<{
-      buckets?: Record<string, number>;
-      total?: number;
-      maximum?: number;
-      max?: number;
-      cells?: Array<{ start_ms: number; end_ms: number; count: number }>;
-    }>('/api/queue-activity');
-
-    if (Array.isArray(raw.cells) && raw.cells.length > 0) {
-      return {
-        total: Number(raw.total ?? 0),
-        max: Number(raw.maximum ?? raw.max ?? 0),
-        interval_minutes: 5,
-        cells: raw.cells,
-      };
-    }
-
-    const buckets = raw.buckets || {};
-    const bucketMs = 5 * 60 * 1000;
-    const keys = Object.keys(buckets)
-      .map((k) => Number(k))
-      .filter((n) => Number.isFinite(n))
-      .sort((a, b) => a - b);
-
-    const anchorEnd =
-      keys.length > 0
-        ? keys[keys.length - 1]
-        : Math.floor(Date.now() / bucketMs) * bucketMs;
-
-    const cells: Array<{ start_ms: number; end_ms: number; count: number }> = [];
-    for (let i = 0; i < 24; i++) {
-      const startMs = anchorEnd - (23 - i) * bucketMs;
-      cells.push({
-        start_ms: startMs,
-        end_ms: startMs + bucketMs,
-        count: Number(buckets[String(startMs)] || 0),
-      });
-    }
-
-    const max = Number(
-      raw.maximum ?? raw.max ?? cells.reduce((m, c) => Math.max(m, c.count), 0)
-    );
-    return {
-      total: Number(raw.total ?? cells.reduce((s, c) => s + c.count, 0)),
-      max,
-      interval_minutes: 5,
-      cells,
-    };
+  getQueueActivity: async (
+    cardKey?: string,
+    provider?: CdkProvider
+  ): Promise<QueueActivityData> => {
+    const resolvedProvider =
+      provider || (cardKey ? detectCdkProvider(cardKey) : 'legacy');
+    const url =
+      resolvedProvider === 'g3m'
+        ? '/api/queue-activity?provider=g3m'
+        : '/api/queue-activity';
+    const raw = await requestJson<RawQueueActivityResponse>(url, {
+      headers: cardKey
+        ? { 'X-Card-Key': cardKey, 'X-CDK-Provider': resolvedProvider }
+        : {},
+    });
+    return normalizeQueueActivityResponse(raw, resolvedProvider);
   },
 
   submitTasks: (payload: {
     card_key: string;
+    provider?: CdkProvider;
     service_type: 'link_only' | 'subscribe';
     plan_id?: string | number;
-    accounts_text: string;
+    accounts_text?: string;
+    accounts?: SubmitAccountPayload[];
   }) =>
     requestJson<{
       success: boolean;
+      provider?: CdkProvider;
       message?: string;
       detail?: string;
-      submitted?: Array<{ task_id: string; email?: string; status?: string }>;
-      failed?: Array<{ email?: string; reason?: string; message?: string }>;
+      submitted?: Array<{
+        task_id: string;
+        email?: string;
+        status?: string;
+        duplicate?: boolean;
+      }>;
+      failed?: Array<{
+        email?: string;
+        error_code?: string;
+        reason?: string;
+        message?: string;
+      }>;
       total_charged_units?: number;
     }>('/api/submit-task', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...payload,
+        provider: payload.provider || detectCdkProvider(payload.card_key),
+      }),
     }),
 
-  listTasks: async (card_key: string, page = 1, account_query = '', page_size = 8) => {
+  listTasks: async (
+    card_key: string,
+    page = 1,
+    account_query = '',
+    page_size = 8,
+    provider?: CdkProvider
+  ) => {
+    const resolvedProvider = provider || detectCdkProvider(card_key);
     const raw = await requestJson<{
       success?: boolean;
       tasks?: TaskItem[];
@@ -219,7 +156,13 @@ export const api = {
       page_size?: number;
     }>('/api/tasks-by-card', {
       method: 'POST',
-      body: JSON.stringify({ card_key, account_query, page, page_size }),
+      body: JSON.stringify({
+        card_key,
+        provider: resolvedProvider,
+        account_query,
+        page,
+        page_size,
+      }),
     });
 
     const tasks = Array.isArray(raw.tasks) ? raw.tasks : [];
@@ -236,7 +179,7 @@ export const api = {
     };
   },
 
-  exportByCard: (card_key: string, account_query = '') =>
+  exportByCard: (card_key: string, account_query = '', provider?: CdkProvider) =>
     requestJson<{
       success: boolean;
       accounts?: Array<{
@@ -247,22 +190,38 @@ export const api = {
       }>;
     }>('/api/tasks/export-by-card', {
       method: 'POST',
-      body: JSON.stringify({ card_key, account_query }),
+      body: JSON.stringify({
+        card_key,
+        provider: provider || detectCdkProvider(card_key),
+        account_query,
+      }),
     }),
 
-  cancelAccount: (card_key: string, account_id: string) =>
+  cancelAccount: (card_key: string, account_id: string, provider?: CdkProvider) =>
     requestJson<{
       success: boolean;
       message?: string;
       refunded_units?: number;
     }>('/api/account/cancel', {
       method: 'POST',
-      body: JSON.stringify({ card_key, account_id }),
+      body: JSON.stringify({
+        card_key,
+        provider: provider || detectCdkProvider(card_key),
+        account_id,
+      }),
     }),
 
-  redeemCard: (card_key: string, source_card_key: string) =>
+  redeemCard: (
+    card_key: string,
+    source_card_key: string,
+    options?: { provider?: CdkProvider; source_card_keys?: string[] }
+  ) =>
     requestJson<{
       success: boolean;
+      provider?: CdkProvider;
+      action?: string;
+      new_card_key?: string;
+      masked_key?: string;
       message?: string;
       transferred_quota?: string;
       remaining_quota?: string;
@@ -271,6 +230,11 @@ export const api = {
       total_quota_units?: number;
     }>('/api/card/redeem', {
       method: 'POST',
-      body: JSON.stringify({ card_key, source_card_key }),
+      body: JSON.stringify({
+        card_key,
+        provider: options?.provider || detectCdkProvider(card_key),
+        source_card_key,
+        ...(options?.source_card_keys ? { source_card_keys: options.source_card_keys } : {}),
+      }),
     }),
 };

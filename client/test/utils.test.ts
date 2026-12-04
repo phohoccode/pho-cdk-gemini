@@ -2,11 +2,25 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseQuickAccounts } from '../src/lib/accountParser.ts';
 import {
+  detectCdkProvider,
+  maskCardKey,
+  normalizeCardKeyInput,
+} from '../src/lib/http.ts';
+import {
+  localizeErrorCode,
   localizePlanName,
   localizeStatusText,
   localizeStepLabel,
   localizeUpstreamMessage,
 } from '../src/lib/localize.ts';
+import { normalizeQueueActivityResponse } from '../src/lib/queueUtils.ts';
+import {
+  formatQuotaFromUnits,
+  getStatusBadgeVariant,
+  isFailureStatus,
+  isTerminalStatus,
+  summarizeTimeline,
+} from '../src/lib/taskUtils.ts';
 
 describe('Client Utilities', () => {
   it('parses quick accounts across delimiters and skips duplicates', () => {
@@ -70,5 +84,100 @@ describe('Client Utilities', () => {
       ),
       'Unable to attach payment method. Please delete your payment profiles or leave your family group and try again.'
     );
+  });
+
+  it('parses backup codes and localizes G3M error codes', () => {
+    const raw = [
+      'b1@gmail.com | pass1 | 12345678 | 87654321',
+      'b2@gmail.com | pass2 | 11223344 55667788',
+      'a1@gmail.com | pass3 | JBSWY3DPEHPK3PXP',
+    ].join('\n');
+
+    const res = parseQuickAccounts(raw);
+    assert.equal(res.validCount, 3);
+    assert.equal(res.accounts[0].verification_method, 'backup_code');
+    assert.equal(res.accounts[0].backup_code_1, '12345678');
+    assert.equal(res.accounts[0].backup_code_2, '87654321');
+    assert.equal(res.accounts[1].verification_method, 'backup_code');
+    assert.equal(res.accounts[1].backup_code_1, '11223344');
+    assert.equal(res.accounts[1].backup_code_2, '55667788');
+    assert.equal(res.accounts[2].verification_method, 'authenticator');
+    assert.equal(res.accounts[2].twofa_key, 'JBSWY3DPEHPK3PXP');
+
+    assert.equal(
+      localizeErrorCode('wrong_password', 'Incorrect password', 'vi'),
+      'Sai mật khẩu tài khoản Google.'
+    );
+    assert.equal(
+      localizeErrorCode('payment_profile_exists', '', 'en'),
+      'Account still has an active payment profile. Please close all payment profiles and try again.'
+    );
+    assert.equal(
+      localizeErrorCode(
+        'account_not_found',
+        'Google account not found; please check the email address',
+        'vi'
+      ),
+      'Không tìm thấy tài khoản Google; vui lòng kiểm tra lại địa chỉ email.'
+    );
+    assert.equal(
+      localizeStatusText({ status: 'pending', status_text: 'Queued' }, 'vi'),
+      'Đang xếp hàng'
+    );
+    assert.equal(
+      localizeUpstreamMessage('Failed (Quota Refunded)', 'vi'),
+      'Thất bại (Đã hoàn lại lượt)'
+    );
+    assert.equal(
+      localizeUpstreamMessage('Thất bại (Đã hoàn lại lượt)', 'en'),
+      'Failed (Quota Refunded)'
+    );
+    assert.equal(localizePlanName('Gemini 3 Months', 'vi'), 'Gemini 3 tháng');
+    assert.equal(localizePlanName('Gemini 3 tháng', 'en'), 'Gemini 3 Months');
+  });
+
+  it('handles provider detection, task utils, and queue normalization', () => {
+    assert.equal(detectCdkProvider('G3M-abc-123'), 'g3m');
+    assert.equal(detectCdkProvider('P3M-1234-5678'), 'legacy');
+    assert.equal(normalizeCardKeyInput('  g3m-AbC123  '), 'g3m-AbC123');
+    assert.equal(normalizeCardKeyInput('  p3m-abc  '), 'P3M-ABC');
+    assert.equal(maskCardKey('G3M-1234-5678-9999'), 'G3M-12..9999');
+
+    assert.equal(getStatusBadgeVariant('success'), 'lime');
+    assert.equal(getStatusBadgeVariant('running'), 'cyan');
+    assert.equal(getStatusBadgeVariant('pending'), 'yellow');
+    assert.equal(getStatusBadgeVariant('failed'), 'red');
+    assert.equal(isFailureStatus('bind_failed'), true);
+    assert.equal(isTerminalStatus('running'), false);
+    assert.equal(isTerminalStatus('success'), true);
+    assert.equal(formatQuotaFromUnits(3), '1.5');
+
+    assert.equal(
+      summarizeTimeline(
+        [
+          { key: 'queued', label: 'Đã xếp hàng', state: 'done' },
+          { key: 'login', label: 'Đăng nhập', state: 'active' },
+          { key: 'completed', label: 'Hoàn tất', state: 'pending' },
+        ],
+        'en'
+      ),
+      '2/3 · Sign in'
+    );
+
+    const g3mQueue = normalizeQueueActivityResponse(
+      { provider: 'g3m', queue: { queued: 15, subscribing: 3, updated_at: 1795140000 } },
+      'g3m'
+    );
+    assert.equal(g3mQueue.provider, 'g3m');
+    assert.equal(g3mQueue.queue?.queued, 15);
+    assert.equal(g3mQueue.cells.length, 0);
+
+    const legacyQueue = normalizeQueueActivityResponse(
+      { buckets: {}, total: 0, max: 0 },
+      'legacy',
+      1700000000000
+    );
+    assert.equal(legacyQueue.provider, 'legacy');
+    assert.equal(legacyQueue.cells.length, 24);
   });
 });

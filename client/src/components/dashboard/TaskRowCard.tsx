@@ -1,0 +1,256 @@
+import {
+  Copy,
+  XCircle,
+  ExternalLink,
+  ChevronDown,
+  ChevronUp,
+  AlertCircle,
+} from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { useLanguage } from '@/contexts/LanguageContext';
+import type { TaskItem } from '@/lib/api';
+import {
+  localizeErrorCode,
+  localizePlanName,
+  localizeStatusText,
+  localizeStepLabel,
+  localizeUpstreamMessage,
+} from '@/lib/localize';
+import {
+  formatQuotaFromUnits,
+  formatTaskTime,
+  getStatusBadgeVariant,
+  isFailureStatus,
+  isTerminalStatus,
+  summarizeTimeline,
+} from '@/lib/taskUtils';
+import { cn } from '@/lib/utils';
+
+interface TaskRowCardProps {
+  task: TaskItem;
+  isG3m: boolean;
+  isExpanded: boolean;
+  onToggleExpand: () => void;
+  onCopyLink: (url: string) => void;
+  onRequestCancel: (task: TaskItem) => void;
+}
+
+export function TaskRowCard({
+  task,
+  isG3m,
+  isExpanded,
+  onToggleExpand,
+  onCopyLink,
+  onRequestCancel,
+}: TaskRowCardProps) {
+  const { lang, t } = useLanguage();
+
+  const displayEmail = task.email || task.account || task.task_id;
+  const steps = Array.isArray(task.progress_steps) ? task.progress_steps : [];
+  const timelineSummary = summarizeTimeline(steps, lang);
+  const statusLabel = localizeStatusText(task, lang);
+  const rawDetail =
+    task.error_message ||
+    task.message ||
+    (steps.length === 0 ? task.progress_message : '');
+  const detailMessage = task.error_code
+    ? localizeErrorCode(task.error_code, rawDetail, lang)
+    : localizeUpstreamMessage(rawDetail, lang);
+  const isFailure =
+    Boolean(task.error_message || task.error_code) ||
+    isFailureStatus(task.status);
+  const isRedundantDetail =
+    !isFailure &&
+    detailMessage.trim().toLowerCase() === statusLabel.trim().toLowerCase();
+  const shouldShowDetail = Boolean(
+    detailMessage &&
+      !isRedundantDetail &&
+      (isFailure ||
+        task.status === 'cancelled' ||
+        steps.length === 0 ||
+        (rawDetail !== 'Hoàn tất' && rawDetail !== task.progress_message))
+  );
+  const timeText = formatTaskTime(task.updated_at || task.created_at);
+
+  const metaParts: string[] = [];
+  if (task.service_type) {
+    metaParts.push(
+      task.service_type === 'link_only' ? t('link_only') : t('full_sub')
+    );
+  }
+  if (task.plan_name) {
+    metaParts.push(localizePlanName(task.plan_name, lang));
+  }
+  if (timeText) {
+    metaParts.push(timeText);
+  }
+  if (typeof task.charged_units === 'number' && task.charged_units > 0) {
+    metaParts.push(
+      t('task_charged', { quota: formatQuotaFromUnits(task.charged_units) })
+    );
+  }
+  if (typeof task.refunded_units === 'number' && task.refunded_units > 0) {
+    metaParts.push(
+      t('task_refunded', { quota: formatQuotaFromUnits(task.refunded_units) })
+    );
+  }
+
+  return (
+    <div className="p-3.5 sm:px-5 sm:py-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <strong className="min-w-0 max-w-full truncate font-mono text-xs sm:text-sm">
+              {displayEmail}
+            </strong>
+            <Badge
+              variant={getStatusBadgeVariant(task.status)}
+              className="shrink-0 text-[11px]"
+            >
+              {localizeStatusText(task, lang)}
+              {task.queue_position != null &&
+                task.queue_position > 0 &&
+                !isTerminalStatus(task.status) &&
+                ` #${task.queue_position}${
+                  task.queue_total != null && task.queue_total > 0
+                    ? `/${task.queue_total}`
+                    : ''
+                }`}
+            </Badge>
+          </div>
+          {metaParts.length > 0 && (
+            <p className="font-mono text-[11px] font-medium text-neutral-600">
+              {metaParts.join(' · ')}
+            </p>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {task.result_link && (
+            <Button
+              type="button"
+              variant="lime"
+              size="sm"
+              onClick={() => onCopyLink(task.result_link!)}
+            >
+              <Copy className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{t('copy_link')}</span>
+            </Button>
+          )}
+          {!isG3m && (task.status === 'queued' || task.status === 'pending') && (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              aria-label={t('cancel_task_aria')}
+              onClick={() => onRequestCancel(task)}
+            >
+              <XCircle className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {shouldShowDetail && (
+        <div
+          className={cn(
+            'mt-2.5 flex items-start gap-2 border-l-4 border-black px-3 py-2 text-xs leading-relaxed',
+            isFailure
+              ? 'bg-nb-red/20 font-bold text-black'
+              : 'bg-neutral-100 font-medium text-neutral-800'
+          )}
+        >
+          {isFailure ? (
+            <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+          ) : (
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-neutral-700" />
+          )}
+          <span>{detailMessage}</span>
+        </div>
+      )}
+
+      {steps.length > 0 && (
+        <div className="mt-2.5 space-y-2.5">
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+            <div
+              className="flex w-full items-center gap-1 sm:flex-1"
+              role="progressbar"
+              aria-label={timelineSummary}
+            >
+              {steps.map((step, idx) => (
+                <span
+                  key={step.key || `${task.task_id}-${idx}`}
+                  title={`${idx + 1}. ${localizeStepLabel(step, lang)}`}
+                  className={cn(
+                    'h-2.5 flex-1 rounded-[2px] border border-black',
+                    step.state === 'done' && 'bg-nb-lime',
+                    step.state === 'active' && 'bg-nb-cyan animate-pulse',
+                    (step.state === 'failed' || step.state === 'cancelled') &&
+                      'bg-nb-red',
+                    step.state === 'pending' && 'bg-background'
+                  )}
+                />
+              ))}
+            </div>
+
+            <div className="flex w-full items-center justify-between gap-2 text-xs font-bold text-neutral-800 sm:w-auto sm:justify-end">
+              <span className="truncate font-mono text-[11px]">
+                {timelineSummary}
+              </span>
+              <button
+                type="button"
+                onClick={onToggleExpand}
+                className="inline-flex shrink-0 items-center gap-0.5 rounded-[4px] border border-black bg-background px-1.5 py-0.5 text-[10px] font-bold shadow-[2px_2px_0px_0px_#000] transition-all hover:bg-nb-yellow active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
+              >
+                <span>{lang === 'vi' ? 'Chi tiết' : 'Steps'}</span>
+                {isExpanded ? (
+                  <ChevronUp className="h-3 w-3" />
+                ) : (
+                  <ChevronDown className="h-3 w-3" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {isExpanded && (
+            <div className="grid grid-cols-2 gap-1.5 border-t border-black/20 pt-2.5 sm:grid-cols-3 md:grid-cols-4">
+              {steps.map((step, idx) => (
+                <div
+                  key={step.key || `${task.task_id}-exp-${idx}`}
+                  className={cn(
+                    'flex items-center gap-1.5 rounded-[3px] border border-black px-2 py-1 text-[11px] font-bold',
+                    step.state === 'done' && 'bg-nb-lime/70',
+                    step.state === 'active' && 'bg-nb-cyan/70',
+                    (step.state === 'failed' || step.state === 'cancelled') &&
+                      'bg-nb-red/70',
+                    step.state === 'pending' && 'bg-white text-neutral-600'
+                  )}
+                >
+                  <span className="font-mono text-[10px]">{idx + 1}.</span>
+                  <span className="truncate">
+                    {localizeStepLabel(step, lang)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {task.result_link && (
+        <div className="mt-2.5 flex items-center gap-2 border-l-4 border-black bg-nb-yellow/40 px-2.5 py-1.5 font-mono text-xs">
+          <a
+            href={task.result_link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="truncate text-blue-800 underline"
+          >
+            {task.result_link}
+          </a>
+          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+        </div>
+      )}
+    </div>
+  );
+}

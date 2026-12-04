@@ -1,10 +1,12 @@
-import { type QueueActivityData } from '@/lib/api';
+import { type CdkProvider, type QueueActivityData } from '@/lib/api';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { Badge } from '@/components/ui/Badge';
 
 interface QueueActivityHeatmapProps {
   data: QueueActivityData | null;
   loading?: boolean;
+  provider?: CdkProvider;
 }
 
 function formatHm(ms: number): string {
@@ -26,8 +28,55 @@ function getCellColor(count: number, max: number): string {
 export function QueueActivityHeatmap({
   data,
   loading = false,
+  provider,
 }: QueueActivityHeatmapProps) {
   const { t } = useLanguage();
+  const isG3m = provider === 'g3m' || data?.provider === 'g3m';
+
+  if (isG3m) {
+    const queued = data?.queue?.queued ?? 0;
+    const subscribing = data?.queue?.subscribing ?? 0;
+    const updatedAt = data?.queue?.updated_at
+      ? formatHm(data.queue.updated_at * 1000)
+      : '';
+
+    return (
+      <section
+        aria-labelledby="queueActivityTitle"
+        aria-busy={loading}
+        className="border-b-2 border-black bg-background px-3.5 py-3 sm:px-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 id="queueActivityTitle" className="text-xs font-bold">
+              {t('g3m_queue_title')}
+            </h3>
+            {updatedAt && !loading && (
+              <span className="font-mono text-[11px] font-medium text-neutral-600">
+                · {t('g3m_queue_updated')} {updatedAt}
+              </span>
+            )}
+          </div>
+          {loading ? (
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-5 w-20" />
+              <Skeleton className="h-5 w-20" />
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="yellow" className="font-mono text-[11px]">
+                {t('g3m_queue_waiting')}: {queued}
+              </Badge>
+              <Badge variant="cyan" className="font-mono text-[11px]">
+                {t('g3m_queue_subscribing')}: {subscribing}
+              </Badge>
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   const total = data?.total ?? 0;
   const max = data?.max ?? 0;
   const cells = data?.cells ?? [];
