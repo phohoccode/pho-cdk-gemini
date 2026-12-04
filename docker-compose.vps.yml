@@ -5,6 +5,11 @@ services:
       dockerfile: Dockerfile
     container_name: pho-cdk
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     environment:
       PORT: 3001
       UPSTREAM_URL: "${UPSTREAM_URL:-https://renewgpt.online}"
