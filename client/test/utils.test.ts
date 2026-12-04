@@ -145,7 +145,7 @@ describe('Client Utilities', () => {
 
     assert.equal(getStatusBadgeVariant('success'), 'lime');
     assert.equal(getStatusBadgeVariant('running'), 'cyan');
-    assert.equal(getStatusBadgeVariant('pending'), 'yellow');
+    assert.equal(getStatusBadgeVariant('pending'), 'neutral');
     assert.equal(getStatusBadgeVariant('failed'), 'red');
     assert.equal(isFailureStatus('bind_failed'), true);
     assert.equal(isTerminalStatus('running'), false);

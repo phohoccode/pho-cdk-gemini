@@ -27,7 +27,7 @@ export function getStatusBadgeVariant(
     return 'lime';
   }
   if (status === 'running') return 'cyan';
-  if (status === 'queued' || status === 'pending') return 'yellow';
+  if (status === 'queued' || status === 'pending') return 'neutral';
   if (status === 'bind_failed' || status === 'failed' || status === 'daohao') {
     return 'red';
   }

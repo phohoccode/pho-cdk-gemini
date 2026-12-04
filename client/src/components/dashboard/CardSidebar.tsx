@@ -50,7 +50,7 @@ export function CardSidebar({
         <div className="flex items-center justify-between gap-2 border-b-2 border-black bg-nb-yellow px-3.5 py-2.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-1.5">
             <Badge
-              variant={isG3m ? 'cyan' : 'neutral'}
+              variant="neutral"
               className="shrink-0 px-1.5 py-0 font-mono text-[10px]"
             >
               {isG3m ? 'G3M' : 'P3M'}
@@ -62,7 +62,7 @@ export function CardSidebar({
           <button
             type="button"
             onClick={onOpenChangeCard}
-            className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border-2 border-black bg-white px-2 py-0.5 text-[11px] font-bold shadow-[2px_2px_0px_0px_#000] transition-all hover:bg-nb-coral active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border-2 border-black bg-white px-2 py-0.5 text-[11px] font-bold shadow-[2px_2px_0px_0px_#000] transition-all hover:bg-neutral-100 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
           >
             <LogOut className="h-3 w-3" />
             <span>{t('change_card')}</span>
@@ -113,7 +113,7 @@ export function CardSidebar({
             </Button>
             <Button
               type="button"
-              variant="default"
+              variant="neutral"
               size="sm"
               disabled={refreshing}
               onClick={onRefreshQuota}
@@ -133,13 +133,13 @@ export function CardSidebar({
               label: t('nav_tasks'),
               icon: LayoutList,
               badge: totalTaskCount,
-              activeBg: 'bg-nb-lime',
+              activeBg: 'bg-nb-yellow',
             },
             {
               id: 'create' as WorkspaceTab,
               label: t('nav_create'),
               icon: PlusSquare,
-              activeBg: 'bg-nb-coral',
+              activeBg: 'bg-nb-yellow',
             },
           ].map(({ id, label, icon: Icon, badge, activeBg }) => {
             const isActive = activeTab === id;
@@ -150,7 +150,7 @@ export function CardSidebar({
                 onClick={() => onSelectTab(id)}
                 className={cn(
                   'flex w-full items-center justify-between gap-1.5 px-3 py-2.5 text-left text-xs font-bold transition-colors cursor-pointer sm:px-4 sm:py-3 sm:text-sm focus-visible:outline-none',
-                  isActive ? activeBg : 'bg-white hover:bg-nb-yellow/40'
+                  isActive ? activeBg : 'bg-white hover:bg-neutral-100'
                 )}
               >
                 <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">

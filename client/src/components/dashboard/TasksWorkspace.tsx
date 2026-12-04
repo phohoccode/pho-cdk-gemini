@@ -56,7 +56,7 @@ export function TasksWorkspace({
           {isDashboardLoading ? (
             <Skeleton className="h-6 w-9" />
           ) : (
-            <Badge variant="yellow" className="font-mono">
+            <Badge variant="neutral" className="font-mono">
               {totalTaskCount}
             </Badge>
           )}

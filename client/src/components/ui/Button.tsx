@@ -17,7 +17,7 @@ const buttonVariants = cva(
           'bg-nb-red text-black shadow-[3px_3px_0px_0px_#000] hover:brightness-95 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none',
         neutral:
           'bg-white text-black shadow-[3px_3px_0px_0px_#000] hover:bg-neutral-100 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none',
-        noShadow: 'bg-white text-black hover:bg-main/30',
+        noShadow: 'bg-white text-black hover:bg-neutral-100',
         ghost: 'border-transparent bg-transparent text-black hover:bg-black/10',
       },
       size: {

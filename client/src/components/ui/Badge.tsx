@@ -7,10 +7,9 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-main text-black',
+        default: 'bg-nb-yellow text-black',
         yellow: 'bg-nb-yellow text-black',
         lime: 'bg-nb-lime text-black',
-        pink: 'bg-nb-pink text-black',
         red: 'bg-nb-red text-black',
         cyan: 'bg-nb-cyan text-black',
         neutral: 'bg-white text-black',

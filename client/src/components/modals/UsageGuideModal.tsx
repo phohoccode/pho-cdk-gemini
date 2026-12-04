@@ -80,7 +80,7 @@ export function UsageGuideModal({
     {
       icon: ShieldCheck,
       title: t('guide_2fa_title'),
-      bg: 'bg-nb-cyan/40',
+      bg: 'bg-neutral-100',
       links: [
         { label: 'Google Security', href: 'https://myaccount.google.com/security' },
         { label: '2fa.live', href: 'https://2fa.live/' },
@@ -90,7 +90,7 @@ export function UsageGuideModal({
     {
       icon: CreditCard,
       title: t('guide_pay_title'),
-      bg: 'bg-nb-yellow/60',
+      bg: 'bg-nb-yellow/40',
       links: [
         { label: 'payments.google.com', href: 'https://payments.google.com/' },
       ],

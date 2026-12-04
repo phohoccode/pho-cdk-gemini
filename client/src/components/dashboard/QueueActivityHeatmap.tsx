@@ -19,9 +19,8 @@ function formatHm(ms: number): string {
 function getCellColor(count: number, max: number): string {
   if (count <= 0 || max <= 0) return '#ffffff';
   const ratio = count / max;
-  if (ratio <= 0.25) return '#fff3b0';
-  if (ratio <= 0.5) return '#ffe156';
-  if (ratio <= 0.75) return '#ff8a5b';
+  if (ratio <= 0.33) return '#faf4e8';
+  if (ratio <= 0.66) return '#ffe156';
   return '#7bf1a8';
 }
 
@@ -64,7 +63,7 @@ export function QueueActivityHeatmap({
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="yellow" className="font-mono text-[11px]">
+              <Badge variant="neutral" className="font-mono text-[11px]">
                 {t('g3m_queue_waiting')}: {queued}
               </Badge>
               <Badge variant="cyan" className="font-mono text-[11px]">

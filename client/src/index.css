@@ -12,8 +12,6 @@
 
   --color-nb-yellow: #ffe156;
   --color-nb-lime: #7bf1a8;
-  --color-nb-coral: #ff8a5b;
-  --color-nb-pink: #ff99c8;
   --color-nb-red: #ff6b6b;
   --color-nb-cyan: #80edff;
 
@@ -34,7 +32,7 @@
   --secondary-background: #ffffff;
   --foreground: #111111;
   --main-foreground: #111111;
-  --main: #ff8a5b;
+  --main: #ffe156;
   --border: #111111;
   --ring: #111111;
   --overlay: rgba(17, 17, 17, 0.72);

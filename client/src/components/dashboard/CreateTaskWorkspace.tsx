@@ -110,10 +110,10 @@ export function CreateTaskWorkspace({
           <div className="space-y-4 p-3.5 sm:p-5 lg:col-span-5">
             {isG3m ? (
               <>
-                <div className="rounded-[5px] border-2 border-black bg-nb-yellow/40 p-3.5">
+                <div className="rounded-[5px] border-2 border-black bg-background p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <strong className="text-sm">{t('g3m_plan_name')}</strong>
-                    <Badge variant="cyan" className="font-mono text-[11px]">
+                    <Badge variant="neutral" className="font-mono text-[11px]">
                       G3M
                     </Badge>
                   </div>
@@ -137,7 +137,7 @@ export function CreateTaskWorkspace({
                         {
                           id: 'backup_code' as const,
                           label: t('method_backup_code'),
-                          activeBg: 'bg-main',
+                          activeBg: 'bg-nb-yellow',
                         },
                       ]
                     ).map((opt) => (
@@ -149,7 +149,7 @@ export function CreateTaskWorkspace({
                           'flex w-full items-center gap-3 p-3 text-left text-sm font-bold transition-colors cursor-pointer',
                           default2faMethod === opt.id
                             ? opt.activeBg
-                            : 'bg-white hover:bg-neutral-50'
+                            : 'bg-white hover:bg-neutral-100'
                         )}
                       >
                         <span
@@ -174,7 +174,7 @@ export function CreateTaskWorkspace({
                       {t('plan_label')}
                     </label>
                     <Select value={selectedPlanId} onValueChange={onSelectPlanId}>
-                      <SelectTrigger className="bg-nb-yellow">
+                      <SelectTrigger className="bg-white">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -204,7 +204,7 @@ export function CreateTaskWorkspace({
                           'flex w-full items-start gap-3 p-3.5 text-left transition-colors cursor-pointer',
                           serviceType === 'link_only'
                             ? 'bg-nb-yellow'
-                            : 'bg-white hover:bg-neutral-50'
+                            : 'bg-white hover:bg-neutral-100'
                         )}
                       >
                         <span
@@ -239,8 +239,8 @@ export function CreateTaskWorkspace({
                         className={cn(
                           'flex w-full items-start gap-3 p-3.5 text-left transition-colors cursor-pointer',
                           serviceType === 'subscribe'
-                            ? 'bg-main'
-                            : 'bg-white hover:bg-neutral-50'
+                            ? 'bg-nb-yellow'
+                            : 'bg-white hover:bg-neutral-100'
                         )}
                       >
                         <span
@@ -281,7 +281,7 @@ export function CreateTaskWorkspace({
               >
                 {t('quick_fill_title')}
               </label>
-              <Badge variant="cyan" className="text-[11px]">
+              <Badge variant="neutral" className="text-[11px]">
                 {t('quick_fill_badge')}
               </Badge>
             </div>
@@ -330,7 +330,7 @@ export function CreateTaskWorkspace({
             <h4 className="text-xs font-bold uppercase tracking-wider">
               {t('account_list')}
             </h4>
-            <Badge variant="yellow" className="font-mono text-[11px]">
+            <Badge variant="neutral" className="font-mono text-[11px]">
               {rows.length}
             </Badge>
           </div>

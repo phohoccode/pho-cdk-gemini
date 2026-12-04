@@ -25,8 +25,8 @@ export function CdkHeroEntry({
   const cdkInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const heroSteps = [
-    { num: '01', text: t('hero_step1'), bg: 'bg-nb-yellow' },
-    { num: '02', text: t('hero_step2'), bg: 'bg-nb-coral' },
+    { num: '01', text: t('hero_step1'), bg: 'bg-white' },
+    { num: '02', text: t('hero_step2'), bg: 'bg-nb-yellow' },
     { num: '03', text: t('hero_step3'), bg: 'bg-nb-lime' },
   ];
 
