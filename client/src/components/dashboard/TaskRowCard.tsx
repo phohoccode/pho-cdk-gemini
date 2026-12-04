@@ -214,7 +214,12 @@ export function TaskRowCard({
           </div>
 
           {isExpanded && (
-            <div className="grid grid-cols-2 gap-1.5 border-t border-black/20 pt-2.5 sm:grid-cols-3 md:grid-cols-4">
+            <div
+              className={cn(
+                'grid grid-cols-2 gap-1.5 border-t border-black/20 pt-2.5 sm:grid-cols-3',
+                steps.length <= 3 ? 'md:grid-cols-3' : 'md:grid-cols-4'
+              )}
+            >
               {steps.map((step, idx) => (
                 <div
                   key={step.key || `${task.task_id}-exp-${idx}`}

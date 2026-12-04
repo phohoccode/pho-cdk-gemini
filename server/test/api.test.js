@@ -579,6 +579,8 @@ describe('Pho CDK Local API', () => {
     assert.equal(queuedTask.status_text, 'Đang xếp hàng');
     assert.equal(queuedTask.message, '');
     assert.equal(queuedTask.plan_name, 'Gemini 3 tháng');
+    assert.equal(queuedTask.progress_steps.length, 3);
+    assert.equal(queuedTask.progress_steps[0].state, 'active');
     assert.ok(queuedTask.updated_at?.startsWith('2026-'));
 
     const failedTask = normalizeTask({
@@ -591,6 +593,7 @@ describe('Pho CDK Local API', () => {
       refunded: true,
     });
     assert.equal(failedTask.status_text, 'Thất bại');
+    assert.equal(failedTask.progress_steps[2].state, 'failed');
     assert.equal(
       failedTask.error_message,
       'Không tìm thấy tài khoản Google; vui lòng kiểm tra lại địa chỉ email.'

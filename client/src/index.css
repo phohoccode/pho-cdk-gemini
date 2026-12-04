@@ -47,6 +47,8 @@
     background-color: var(--background);
     color: var(--foreground);
     scroll-behavior: smooth;
+    touch-action: pan-x pan-y;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
@@ -56,6 +58,7 @@
     background-image: radial-gradient(#1111111f 1.25px, transparent 1.25px);
     background-size: 22px 22px;
     color: var(--foreground);
+    touch-action: pan-x pan-y;
     -webkit-font-smoothing: antialiased;
   }
 

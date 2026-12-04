@@ -3,6 +3,43 @@ import { normalizeStatusTextVi, translateG3mMessageVi } from './messages.js';
 
 export const TERMINAL_STATUSES = new Set(['success', 'failed', 'cancelled']);
 
+export function buildG3mProgressSteps(status) {
+  const key = String(status || 'pending').toLowerCase();
+  if (key === 'running' || key === 'processing' || key === 'subscribing') {
+    return [
+      { key: 'queued', label: 'Đã xếp hàng', state: 'done' },
+      { key: 'processing', label: 'Đang xử lý', state: 'active' },
+      { key: 'completed', label: 'Hoàn tất', state: 'pending' },
+    ];
+  }
+  if (key === 'success' || key === 'done' || key === 'completed') {
+    return [
+      { key: 'queued', label: 'Đã xếp hàng', state: 'done' },
+      { key: 'processing', label: 'Đang xử lý', state: 'done' },
+      { key: 'completed', label: 'Hoàn tất', state: 'done' },
+    ];
+  }
+  if (key === 'failed') {
+    return [
+      { key: 'queued', label: 'Đã xếp hàng', state: 'done' },
+      { key: 'processing', label: 'Đang xử lý', state: 'done' },
+      { key: 'step_failed', label: 'Thất bại', state: 'failed' },
+    ];
+  }
+  if (key === 'cancelled' || key === 'canceled') {
+    return [
+      { key: 'queued', label: 'Đã xếp hàng', state: 'done' },
+      { key: 'processing', label: 'Đang xử lý', state: 'cancelled' },
+      { key: 'step_cancelled', label: 'Đã huỷ', state: 'cancelled' },
+    ];
+  }
+  return [
+    { key: 'queued', label: 'Đã xếp hàng', state: 'active' },
+    { key: 'processing', label: 'Đang xử lý', state: 'pending' },
+    { key: 'completed', label: 'Hoàn tất', state: 'pending' },
+  ];
+}
+
 function toIsoTimestamp(value) {
   if (!value) return undefined;
   if (typeof value === 'string') {
@@ -60,6 +97,7 @@ export function normalizeTask(raw, detail = null) {
     plan_name: 'Gemini 3 tháng',
     status,
     status_text: statusTextVi,
+    progress_steps: buildG3mProgressSteps(status),
     error_code: errorCode,
     message,
     error_message: errorMessage,

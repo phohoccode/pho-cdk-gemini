@@ -149,7 +149,7 @@ export function CardSidebar({
                 type="button"
                 onClick={() => onSelectTab(id)}
                 className={cn(
-                  'flex w-full items-center justify-between gap-1.5 px-3 py-2.5 text-left text-xs font-bold transition-colors cursor-pointer sm:px-4 sm:py-3 sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black',
+                  'flex w-full items-center justify-between gap-1.5 px-3 py-2.5 text-left text-xs font-bold transition-colors cursor-pointer sm:px-4 sm:py-3 sm:text-sm focus-visible:outline-none',
                   isActive ? activeBg : 'bg-white hover:bg-nb-yellow/40'
                 )}
               >

@@ -32,6 +32,7 @@ export const VI_STATUS_TEXT_TO_KEY: Record<string, string> = {
 
 export const STEP_LABELS: Record<string, LocalizedPair> = {
   queued: { vi: 'Đã xếp hàng', en: 'Queued' },
+  processing: { vi: 'Đang xử lý', en: 'Processing' },
   dispatched: { vi: 'Đã gửi sang hệ thống xử lý', en: 'Dispatched' },
   proxy_setup: { vi: 'Thiết lập proxy', en: 'Proxy setup' },
   login: { vi: 'Đăng nhập', en: 'Sign in' },
@@ -46,6 +47,7 @@ export const STEP_LABELS: Record<string, LocalizedPair> = {
   subscribing: { vi: 'Gửi đăng ký', en: 'Submit subscription' },
   completed: { vi: 'Hoàn tất', en: 'Completed' },
   step_failed: { vi: 'Thất bại', en: 'Failed' },
+  step_cancelled: { vi: 'Đã huỷ', en: 'Cancelled' },
 };
 
 export const VI_STEP_LABEL_TO_KEY: Record<string, string> = Object.fromEntries(
