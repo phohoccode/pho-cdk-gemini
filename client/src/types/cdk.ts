@@ -10,9 +10,16 @@ export interface G3mQueueSnapshot {
   updated_at: number;
 }
 
+export interface G3mMaintenanceState {
+  enabled: boolean;
+  reason: string;
+}
+
 export interface CardInfo {
   valid: boolean;
   is_active: boolean;
+  disabled?: boolean;
+  redeemable?: boolean;
   is_used_up?: boolean;
   provider?: CdkProvider;
   product?: string;
@@ -22,6 +29,7 @@ export interface CardInfo {
   total_quota: string;
   remaining_quota_units: number;
   total_quota_units: number;
+  maintenance?: G3mMaintenanceState | null;
   queue?: G3mQueueSnapshot | null;
 }
 
@@ -66,6 +74,8 @@ export interface TaskItem {
   progress_steps?: TaskProgressStep[];
   queue_position?: number | null;
   queue_total?: number | null;
+  eta_min_minutes?: number | null;
+  eta_max_minutes?: number | null;
   result_link?: string;
   message?: string;
   error_message?: string;
@@ -109,5 +119,79 @@ export interface QueueActivityData {
   max: number;
   interval_minutes: number;
   cells: QueueActivityCell[];
+  maintenance?: G3mMaintenanceState | null;
   queue?: G3mQueueSnapshot;
+}
+
+export interface G3mSplitKeyItem {
+  cdk: string;
+  masked_key?: string;
+  remaining: number;
+}
+
+export interface G3mSplitResponse {
+  success: boolean;
+  provider?: CdkProvider;
+  action: 'split';
+  distribution: 'equal' | 'custom' | string;
+  output_count: number;
+  total_remaining: number;
+  keys: G3mSplitKeyItem[];
+}
+
+export interface G3mReplaceResponse {
+  success: boolean;
+  provider?: CdkProvider;
+  action: 'replace';
+  new_card_key: string;
+  masked_key: string;
+  remaining_quota: string;
+  total_quota: string;
+  remaining_quota_units: number;
+  total_quota_units: number;
+}
+
+export interface G3mBatchCheckResultItem {
+  line: number;
+  ok: boolean;
+  category: 'available' | 'refunded' | 'active' | 'used' | 'invalid' | string;
+  key_mask?: string;
+  total?: number;
+  used?: number;
+  remaining?: number;
+  task_count?: number;
+  error_code?: string;
+  message?: string;
+  latest_task?: {
+    task_id: number | string;
+    status: string;
+    email?: string;
+    queue_position?: number | null;
+    queue_total?: number | null;
+    eta_min_minutes?: number | null;
+    eta_max_minutes?: number | null;
+  } | null;
+}
+
+export interface G3mBatchCheckResponse {
+  success: boolean;
+  provider?: CdkProvider;
+  total: number;
+  valid: number;
+  invalid: number;
+  has_active: boolean;
+  next_cursor: number;
+  summary: {
+    total: number;
+    available: number;
+    refunded: number;
+    active: number;
+    used: number;
+    invalid: number;
+  };
+  results: G3mBatchCheckResultItem[];
+}
+
+export interface G3mBatchTaskEntry extends SubmitAccountPayload {
+  cdk: string;
 }

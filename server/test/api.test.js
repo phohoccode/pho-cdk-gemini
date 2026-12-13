@@ -309,6 +309,153 @@ describe('Pho CDK Local API', () => {
           return;
         }
 
+        if (req.method === 'GET' && req.url === '/maintenance') {
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              success: true,
+              maintenance: { enabled: true, reason: 'Scheduled maintenance' },
+              queue: { queued: 12, subscribing: 2, updated_at: 1795140000 },
+            })
+          );
+          return;
+        }
+
+        if (req.method === 'POST' && req.url === '/check') {
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              success: true,
+              product: 'gemini_3_months',
+              total_uses: 10,
+              used_uses: 2,
+              remaining_uses: 8,
+              disabled: false,
+              redeemable: true,
+              refresh_complete: true,
+              maintenance: { enabled: false, reason: '' },
+              queue: { queued: 12, subscribing: 2, updated_at: 1795140000 },
+              tasks: [
+                {
+                  task_id: 2001,
+                  email: 'auth@gmail.com',
+                  status: 'pending',
+                  queue_position: 4,
+                  queue_total: 12,
+                  eta_min_minutes: 10,
+                  eta_max_minutes: 20,
+                  refunded: false,
+                },
+              ],
+            })
+          );
+          return;
+        }
+
+        if (req.method === 'POST' && req.url === '/tasks/2001/cancel') {
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              success: true,
+              cancelled: 1,
+              remaining_uses: 8,
+              task: {
+                task_id: 2001,
+                email: 'auth@gmail.com',
+                status: 'cancelled',
+                error_code: 'cancelled',
+                refunded: true,
+                remaining_uses: 8,
+              },
+            })
+          );
+          return;
+        }
+
+        if (req.method === 'POST' && req.url === '/tasks/2002/cancel') {
+          res.writeHead(409);
+          res.end(
+            JSON.stringify({
+              success: false,
+              error_code: 'cannot_cancel_in_queue',
+              message: 'Task is already in execution queue.',
+            })
+          );
+          return;
+        }
+
+        if (req.method === 'POST' && req.url === '/cdk/replace') {
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              success: true,
+              action: 'replace',
+              output_count: 1,
+              total_remaining: 8,
+              keys: [{ cdk: 'G3M-REPLACED-7777', remaining: 8 }],
+            })
+          );
+          return;
+        }
+
+        if (req.method === 'POST' && req.url === '/cdk/split') {
+          const payload = JSON.parse(body || '{}');
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              success: true,
+              action: 'split',
+              distribution: payload.parts ? 'custom' : 'equal',
+              output_count: 2,
+              total_remaining: 8,
+              keys: [
+                { cdk: 'G3M-SPLIT-1', remaining: 4 },
+                { cdk: 'G3M-SPLIT-2', remaining: 4 },
+              ],
+            })
+          );
+          return;
+        }
+
+        if (req.method === 'POST' && req.url === '/batch/check') {
+          const payload = JSON.parse(body || '{}');
+          res.writeHead(200);
+          res.end(
+            JSON.stringify({
+              success: true,
+              total: payload.cdks?.length || 0,
+              valid: 1,
+              invalid: 0,
+              has_active: false,
+              next_cursor: 0,
+              summary: { total: 1, available: 1, refunded: 0, active: 0, used: 0, invalid: 0 },
+              results: [{ line: 1, ok: true, category: 'available', remaining: 8, total: 10 }],
+            })
+          );
+          return;
+        }
+
+        if (req.method === 'POST' && req.url === '/batch/tasks') {
+          const payload = JSON.parse(body || '{}');
+          res.writeHead(201);
+          res.end(
+            JSON.stringify({
+              success: true,
+              accepted: payload.entries?.length || 0,
+              rejected: 0,
+              total: payload.entries?.length || 0,
+              tasks: (payload.entries || []).map((e, i) => ({
+                line: i + 1,
+                task_id: 5000 + i,
+                email: e.email,
+                status: 'pending',
+                remaining: 0,
+              })),
+            })
+          );
+          return;
+        }
+
         if (req.method === 'POST' && req.url === '/cdk/merge') {
           const payload = JSON.parse(body || '{}');
           res.writeHead(200);
@@ -438,13 +585,122 @@ describe('Pho CDK Local API', () => {
       assert.equal(mergeData.new_card_key, 'G3M-MERGED-9999');
       assert.equal(mergeData.remaining_quota, '15');
 
-      // Cancel returns 400 cancel_not_supported
+      // Cancel pending task succeeds and refunds 1 use
       const cancelRes = await fetch(`http://127.0.0.1:${port}/api/account/cancel`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ card_key: 'G3M-FIRST-1111', account_id: '2001' }),
       });
-      assert.equal(cancelRes.status, 400);
+      assert.equal(cancelRes.status, 200);
+      const cancelData = await cancelRes.json();
+      assert.equal(cancelData.cancelled_count, 1);
+      assert.equal(cancelData.remaining_quota, '8');
+
+      // Cancel running task returns 409 cannot_cancel_in_queue
+      const cancelBlockedRes = await fetch(`http://127.0.0.1:${port}/api/account/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ card_key: 'G3M-FIRST-1111', account_id: '2002' }),
+      });
+      assert.equal(cancelBlockedRes.status, 409);
+      const cancelBlockedData = await cancelBlockedRes.json();
+      assert.equal(cancelBlockedData.error_code, 'cannot_cancel_in_queue');
+
+      // Maintenance & Check endpoints
+      const maintRes = await fetch(`http://127.0.0.1:${port}/api/maintenance?provider=g3m`);
+      assert.equal(maintRes.status, 200);
+      const maintData = await maintRes.json();
+      assert.equal(maintData.maintenance.enabled, true);
+
+      const checkRes = await fetch(`http://127.0.0.1:${port}/api/check`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ card_key: 'G3M-FIRST-1111' }),
+      });
+      assert.equal(checkRes.status, 200);
+      const checkData = await checkRes.json();
+      assert.equal(checkData.tasks[0].eta_min_minutes, 10);
+      assert.equal(checkData.tasks[0].eta_max_minutes, 20);
+
+      // Replace & Split CDK endpoints
+      const replaceRes = await fetch(`http://127.0.0.1:${port}/api/card/replace`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ card_key: 'G3M-FIRST-1111' }),
+      });
+      assert.equal(replaceRes.status, 200);
+      const replaceData = await replaceRes.json();
+      assert.equal(replaceData.new_card_key, 'G3M-REPLACED-7777');
+
+      const splitRes = await fetch(`http://127.0.0.1:${port}/api/card/split`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ card_key: 'G3M-FIRST-1111', quantity: 2 }),
+      });
+      assert.equal(splitRes.status, 200);
+      const splitData = await splitRes.json();
+      assert.equal(splitData.output_count, 2);
+      assert.equal(splitData.keys[0].cdk, 'G3M-SPLIT-1');
+
+      // Batch check & Batch tasks endpoints
+      const batchCheckRes = await fetch(`http://127.0.0.1:${port}/api/batch/check`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cdks: ['G3M-FIRST-1111'] }),
+      });
+      assert.equal(batchCheckRes.status, 200);
+      const batchCheckData = await batchCheckRes.json();
+      assert.equal(batchCheckData.summary.available, 1);
+
+      const batchTasksRes = await fetch(`http://127.0.0.1:${port}/api/batch/tasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          entries: [
+            {
+              cdk: 'G3M-FIRST-1111',
+              email: 'batch1@gmail.com',
+              password: 'pw1',
+              verification_method: 'authenticator',
+              secret_key: 'JBSWY3DPEHPK3PXP',
+            },
+          ],
+        }),
+      });
+      assert.equal(batchTasksRes.status, 201);
+      const batchTasksData = await batchTasksRes.json();
+      assert.equal(batchTasksData.accepted, 1);
+
+      // Connection failure returns 502 upstream_unavailable with cause detail
+      const closedServer = http.createServer();
+      await new Promise((resolve) => closedServer.listen(0, resolve));
+      const deadPort = closedServer.address().port;
+      await new Promise((resolve) => closedServer.close(resolve));
+
+      const downApp = createApp({
+        upstreamUrl: '',
+        g3mUpstreamUrl: `http://127.0.0.1:${deadPort}`,
+      });
+      const downServer = await new Promise((resolve) => {
+        const s = downApp.listen(0, () => resolve(s));
+      });
+      try {
+        const downRes = await fetch(
+          `http://127.0.0.1:${downServer.address().port}/api/verify-card`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ card_key: 'G3M-TEST-0000' }),
+          }
+        );
+        assert.equal(downRes.status, 502);
+        const downData = await downRes.json();
+        assert.equal(downData.error_code, 'upstream_unavailable');
+        assert.ok(downData.message.includes('không khả dụng'));
+        assert.ok(downData.detail.includes('ECONNREFUSED'));
+      } finally {
+        await new Promise((resolve) => downServer.close(resolve));
+      }
     } finally {
       await new Promise((resolve) => g3mServer.close(resolve));
       await new Promise((resolve) => mockG3m.close(resolve));

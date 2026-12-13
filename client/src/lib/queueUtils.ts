@@ -1,5 +1,6 @@
 import type {
   CdkProvider,
+  G3mMaintenanceState,
   G3mQueueSnapshot,
   QueueActivityCell,
   QueueActivityData,
@@ -7,6 +8,7 @@ import type {
 
 export interface RawQueueActivityResponse {
   provider?: CdkProvider;
+  maintenance?: G3mMaintenanceState | null;
   queue?: G3mQueueSnapshot;
   buckets?: Record<string, number>;
   total?: number;
@@ -27,6 +29,7 @@ export function normalizeQueueActivityResponse(
       max: Number(raw.queue?.subscribing ?? 0),
       interval_minutes: 5,
       cells: [],
+      maintenance: raw.maintenance ?? null,
       queue: raw.queue || {
         queued: 0,
         subscribing: 0,

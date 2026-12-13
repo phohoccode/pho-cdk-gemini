@@ -16,7 +16,9 @@ export function resolveProvider(req, providers = []) {
     if (matchedByName) return matchedByName;
   }
 
-  const cardKey = extractCardKeyFromRequest(req);
+  const cardKey =
+    extractCardKeyFromRequest(req) ||
+    String(req.body?.cdks?.[0] || req.body?.entries?.[0]?.cdk || '').trim();
   if (cardKey) {
     const matchedByKey = providers.find(
       (p) => typeof p.matchKey === 'function' && p.matchKey(cardKey)

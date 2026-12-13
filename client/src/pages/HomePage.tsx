@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { AlertTriangle } from 'lucide-react';
+import { Alert } from '@/components/ui/Alert';
 import { useToast } from '@/components/ui/Toast';
 import { useLanguage } from '@/contexts/LanguageContext';
 import {
@@ -6,6 +8,7 @@ import {
   ApiError,
   detectCdkProvider,
   type CardInfo,
+  type G3mMaintenanceState,
   type QueueActivityData,
   type ServiceSettings,
   type TaskItem,
@@ -20,6 +23,7 @@ import { CardSidebar } from '@/components/dashboard/CardSidebar';
 import { TasksWorkspace } from '@/components/dashboard/TasksWorkspace';
 import { CreateTaskWorkspace } from '@/components/dashboard/CreateTaskWorkspace';
 import { RechargeModal } from '@/components/modals/RechargeModal';
+import { BatchCheckModal } from '@/components/modals/BatchCheckModal';
 import { ConfirmModal } from '@/components/modals/ConfirmModal';
 
 interface HomePageProps {
@@ -48,6 +52,7 @@ export function HomePage({ settings }: HomePageProps) {
 
   // Modals
   const [rechargeOpen, setRechargeOpen] = React.useState(false);
+  const [batchCheckOpen, setBatchCheckOpen] = React.useState(false);
   const [pendingCancelTask, setPendingCancelTask] =
     React.useState<TaskItem | null>(null);
   const [changeCardConfirmOpen, setChangeCardConfirmOpen] =
@@ -310,22 +315,49 @@ export function HomePage({ settings }: HomePageProps) {
 
   if (!activeCardKey || !cardInfo) {
     return (
-      <CdkHeroEntry
-        cdkInput={cdkInput}
-        onCdkInputChange={setCdkInput}
-        verifying={verifying}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void verifyCard();
-        }}
-      />
+      <>
+        <CdkHeroEntry
+          cdkInput={cdkInput}
+          onCdkInputChange={setCdkInput}
+          verifying={verifying}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void verifyCard();
+          }}
+          onOpenBatchCheck={() => setBatchCheckOpen(true)}
+        />
+        <BatchCheckModal
+          open={batchCheckOpen}
+          onOpenChange={setBatchCheckOpen}
+          onSelectCardKey={(key) => void verifyCard(key)}
+        />
+      </>
     );
   }
 
   const isDashboardLoading = refreshing || tasksLoading;
+  const g3mMaintenance: G3mMaintenanceState | null = isG3m
+    ? queueActivity?.maintenance || cardInfo.maintenance || null
+    : null;
+  const remainingQuotaNumber = Number(cardInfo.remaining_quota || 0);
 
   return (
     <main className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
+      {isG3m && g3mMaintenance?.enabled && (
+        <Alert variant="destructive" className="mb-4 text-xs font-bold">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <div>
+              {g3mMaintenance.reason
+                ? `${t('g3m_maintenance_banner')}: ${g3mMaintenance.reason}`
+                : t('g3m_maintenance_banner')}
+            </div>
+            <div className="mt-0.5 font-medium">
+              {t('g3m_maintenance_readonly')}
+            </div>
+          </div>
+        </Alert>
+      )}
       <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-12">
         <CardSidebar
           cardInfo={cardInfo}
@@ -337,6 +369,7 @@ export function HomePage({ settings }: HomePageProps) {
           onSelectTab={setActiveTab}
           onOpenChangeCard={() => setChangeCardConfirmOpen(true)}
           onOpenRecharge={() => setRechargeOpen(true)}
+          onOpenBatchCheck={() => setBatchCheckOpen(true)}
           onRefreshQuota={handleRefreshQuota}
         />
 
@@ -344,7 +377,6 @@ export function HomePage({ settings }: HomePageProps) {
           {activeTab === 'tasks' ? (
             <TasksWorkspace
               provider={activeProvider}
-              isG3m={isG3m}
               tasks={tasks}
               totalTaskCount={totalTaskCount}
               isDashboardLoading={isDashboardLoading}
@@ -371,6 +403,7 @@ export function HomePage({ settings }: HomePageProps) {
           ) : (
             <CreateTaskWorkspace
               isG3m={isG3m}
+              g3mMaintenance={g3mMaintenance}
               settings={settings}
               plans={form.plans}
               selectedPlanId={form.selectedPlanId}
@@ -399,6 +432,7 @@ export function HomePage({ settings }: HomePageProps) {
         open={rechargeOpen}
         onOpenChange={setRechargeOpen}
         provider={activeProvider}
+        remainingQuota={Number.isFinite(remainingQuotaNumber) ? remainingQuotaNumber : 0}
         onRecharge={async (sourceInput) => {
           try {
             const sourceList = sourceInput
@@ -453,6 +487,69 @@ export function HomePage({ settings }: HomePageProps) {
             throw err;
           }
         }}
+        onReplace={async () => {
+          try {
+            const res = await api.replaceG3mCard(activeCardKey);
+            const refreshed = await api.verifyCard(res.new_card_key);
+            switchActiveKey(res.new_card_key, refreshed);
+            setPage(1);
+            loadDashboardData(res.new_card_key, 1, searchQuery, {
+              silent: true,
+            }).catch(() => {});
+            pushToast(
+              t('replace_success_toast', {
+                quota: res.remaining_quota || refreshed.remaining_quota || '0',
+              }),
+              'success'
+            );
+            return { newCardKey: res.new_card_key };
+          } catch (err) {
+            pushToast(
+              err instanceof ApiError
+                ? localizeErrorCode(err.errorCode, err.message, lang)
+                : err instanceof Error
+                ? localizeUpstreamMessage(err.message, lang)
+                : t('recharge_failed'),
+              'error'
+            );
+            throw err;
+          }
+        }}
+        onSplit={async (payload) => {
+          try {
+            const res = await api.splitG3mCard(activeCardKey, payload);
+            const firstKey = res.keys[0]?.cdk;
+            if (firstKey) {
+              const refreshed = await api.verifyCard(firstKey);
+              switchActiveKey(firstKey, refreshed);
+              setPage(1);
+              loadDashboardData(firstKey, 1, searchQuery, {
+                silent: true,
+              }).catch(() => {});
+            }
+            pushToast(
+              t('split_success_toast', { count: res.keys.length }),
+              'success'
+            );
+            return res.keys;
+          } catch (err) {
+            pushToast(
+              err instanceof ApiError
+                ? localizeErrorCode(err.errorCode, err.message, lang)
+                : err instanceof Error
+                ? localizeUpstreamMessage(err.message, lang)
+                : t('recharge_failed'),
+              'error'
+            );
+            throw err;
+          }
+        }}
+      />
+
+      <BatchCheckModal
+        open={batchCheckOpen}
+        onOpenChange={setBatchCheckOpen}
+        onSelectCardKey={(key) => void verifyCard(key)}
       />
 
       <ConfirmModal

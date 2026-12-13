@@ -1,4 +1,4 @@
-import { Plus, RefreshCw, LayoutList, PlusSquare, LogOut } from 'lucide-react';
+import { Plus, RefreshCw, LayoutList, PlusSquare, LogOut, SlidersHorizontal, ListChecks } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -17,6 +17,7 @@ interface CardSidebarProps {
   onSelectTab: (tab: WorkspaceTab) => void;
   onOpenChangeCard: () => void;
   onOpenRecharge: () => void;
+  onOpenBatchCheck?: () => void;
   onRefreshQuota: () => void;
 }
 
@@ -30,6 +31,7 @@ export function CardSidebar({
   onSelectTab,
   onOpenChangeCard,
   onOpenRecharge,
+  onOpenBatchCheck,
   onRefreshQuota,
 }: CardSidebarProps) {
   const { t } = useLanguage();
@@ -108,8 +110,12 @@ export function CardSidebar({
               size="sm"
               onClick={onOpenRecharge}
             >
-              <Plus className="h-3.5 w-3.5" />
-              <span>{isG3m ? t('merge_cdk_btn') : t('recharge')}</span>
+              {isG3m ? (
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+              ) : (
+                <Plus className="h-3.5 w-3.5" />
+              )}
+              <span>{isG3m ? t('cdk_manage_btn') : t('recharge')}</span>
             </Button>
             <Button
               type="button"
@@ -124,6 +130,18 @@ export function CardSidebar({
               <span>{t('refresh')}</span>
             </Button>
           </div>
+          {isG3m && onOpenBatchCheck && (
+            <Button
+              type="button"
+              variant="neutral"
+              size="sm"
+              onClick={onOpenBatchCheck}
+              className="w-full"
+            >
+              <ListChecks className="h-3.5 w-3.5" />
+              <span>{t('batch_check_btn')}</span>
+            </Button>
+          )}
         </div>
 
         <div className="grid grid-cols-2 divide-x-2 divide-black border-t-2 border-black lg:grid-cols-1 lg:divide-x-0 lg:divide-y-2">

@@ -10,7 +10,7 @@ import { createProviderRouter } from './providers/registry.js';
 import { store } from './store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_G3M_UPSTREAM_URL = 'https://subcription.online/api/v1/gemini-3m';
+const DEFAULT_G3M_UPSTREAM_URL = 'https://bullshit.services/api/v1/gemini-3m';
 
 export function createApp(options = {}) {
   const app = express();

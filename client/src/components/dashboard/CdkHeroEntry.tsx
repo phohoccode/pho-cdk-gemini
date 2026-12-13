@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { KeyRound, ArrowRight } from 'lucide-react';
+import { KeyRound, ArrowRight, ListChecks } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -13,6 +13,7 @@ interface CdkHeroEntryProps {
   onCdkInputChange: (value: string) => void;
   verifying: boolean;
   onSubmit: (e: React.FormEvent) => void;
+  onOpenBatchCheck?: () => void;
 }
 
 export function CdkHeroEntry({
@@ -20,6 +21,7 @@ export function CdkHeroEntry({
   onCdkInputChange,
   verifying,
   onSubmit,
+  onOpenBatchCheck,
 }: CdkHeroEntryProps) {
   const { t } = useLanguage();
   const cdkInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -127,6 +129,19 @@ export function CdkHeroEntry({
               <span>{verifying ? t('verifying') : t('verify_card')}</span>
               <ArrowRight className="h-5 w-5" />
             </Button>
+
+            {onOpenBatchCheck && (
+              <Button
+                type="button"
+                variant="neutral"
+                size="default"
+                onClick={onOpenBatchCheck}
+                className="w-full"
+              >
+                <ListChecks className="h-4 w-4" />
+                <span>{t('batch_check_btn')}</span>
+              </Button>
+            )}
           </form>
 
           <div className="border-t-2 border-black bg-background px-4 py-3 text-xs font-medium text-neutral-800 sm:px-6">

@@ -113,6 +113,14 @@ describe('Client Utilities', () => {
       'Account still has an active payment profile. Please close all payment profiles and try again.'
     );
     assert.equal(
+      localizeErrorCode('cannot_cancel_in_queue', '', 'vi'),
+      'Task đã vào hàng chờ chạy hoặc đang xử lý nên không thể huỷ.'
+    );
+    assert.equal(
+      localizeErrorCode('2fa_option_unavailable_need_backup', '', 'en'),
+      'TOTP option is unavailable on this account; please use Backup Codes (2 × 8 digits).'
+    );
+    assert.equal(
       localizeErrorCode(
         'account_not_found',
         'Google account not found; please check the email address',

@@ -1,6 +1,12 @@
 import type {
   CardInfo,
   CdkProvider,
+  G3mBatchCheckResponse,
+  G3mBatchTaskEntry,
+  G3mMaintenanceState,
+  G3mQueueSnapshot,
+  G3mReplaceResponse,
+  G3mSplitResponse,
   QueueActivityData,
   ServicePlan,
   ServiceSettings,
@@ -23,7 +29,14 @@ export type {
   AccountRow,
   CardInfo,
   CdkProvider,
+  G3mBatchCheckResponse,
+  G3mBatchCheckResultItem,
+  G3mBatchTaskEntry,
+  G3mMaintenanceState,
   G3mQueueSnapshot,
+  G3mReplaceResponse,
+  G3mSplitKeyItem,
+  G3mSplitResponse,
   QueueActivityCell,
   QueueActivityData,
   ServicePlan,
@@ -54,9 +67,12 @@ export const api = {
     return {
       valid: Boolean(data.valid),
       is_active: data.is_active !== false,
+      disabled: Boolean(data.disabled),
+      ...(data.redeemable !== undefined ? { redeemable: Boolean(data.redeemable) } : {}),
       is_used_up: !data.valid && hasQuotaInfo,
       provider: data.provider || provider,
       product: data.product,
+      maintenance: data.maintenance ?? null,
       queue: data.queue ?? null,
       message: data.message,
       masked_key: data.masked_key || maskCardKey(card_key),
@@ -66,6 +82,26 @@ export const api = {
       total_quota_units: Number(data.total_quota_units ?? 0),
     };
   },
+
+  getG3mMaintenance: () =>
+    requestJson<{
+      success: boolean;
+      provider: CdkProvider;
+      maintenance: G3mMaintenanceState;
+      queue: G3mQueueSnapshot;
+    }>('/api/maintenance?provider=g3m'),
+
+  checkG3mCard: (card_key: string, refresh = true) =>
+    requestJson<
+      CardInfo & {
+        success: boolean;
+        refresh_complete: boolean;
+        tasks: TaskItem[];
+      }
+    >('/api/check', {
+      method: 'POST',
+      body: JSON.stringify({ card_key, provider: 'g3m', refresh }),
+    }),
 
   getSettings: async (): Promise<ServiceSettings> => {
     const raw = await requestJson<Record<string, unknown>>('/api/settings');
@@ -236,5 +272,44 @@ export const api = {
         source_card_key,
         ...(options?.source_card_keys ? { source_card_keys: options.source_card_keys } : {}),
       }),
+    }),
+
+  replaceG3mCard: (card_key: string) =>
+    requestJson<G3mReplaceResponse>('/api/card/replace', {
+      method: 'POST',
+      body: JSON.stringify({ card_key, provider: 'g3m' }),
+    }),
+
+  splitG3mCard: (
+    card_key: string,
+    payload: { quantity: number } | { parts: number[] }
+  ) =>
+    requestJson<G3mSplitResponse>('/api/card/split', {
+      method: 'POST',
+      body: JSON.stringify({ card_key, provider: 'g3m', ...payload }),
+    }),
+
+  batchCheckG3mCards: (cdks: string[], cursor = 0) =>
+    requestJson<G3mBatchCheckResponse>('/api/batch/check', {
+      method: 'POST',
+      body: JSON.stringify({ provider: 'g3m', cdks, cursor }),
+    }),
+
+  submitG3mBatchTasks: (entries: G3mBatchTaskEntry[]) =>
+    requestJson<{
+      success: boolean;
+      accepted: number;
+      rejected: number;
+      total: number;
+      tasks: Array<{
+        line: number;
+        task_id: number | string;
+        email: string;
+        status: string;
+        remaining: number;
+      }>;
+    }>('/api/batch/tasks', {
+      method: 'POST',
+      body: JSON.stringify({ provider: 'g3m', entries }),
     }),
 };

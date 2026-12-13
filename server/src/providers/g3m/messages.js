@@ -20,6 +20,18 @@ export const G3M_ERROR_CODE_VI = {
   wrong_password: 'Sai mật khẩu tài khoản Google.',
   '2fa_not_enabled': 'Tài khoản chưa bật xác minh 2 bước (2FA).',
   invalid_2fa: 'Mã 2FA / khoá bí mật hoặc backup code không hợp lệ.',
+  '2fa_option_unavailable_need_backup':
+    'Tài khoản không khả dụng tuỳ chọn TOTP hiện tại; vui lòng dùng Backup Code (2 × 8 số).',
+  '2fa_option_unavailable_need_totp':
+    'Tài khoản không khả dụng tuỳ chọn Backup Code; vui lòng dùng khoá Authenticator (Base32).',
+  '2fa_option_unavailable':
+    'Phương thức xác minh 2FA hiện không khả dụng cho tài khoản này.',
+  parental_supervision:
+    'Tài khoản đang bị giới hạn giám sát phụ huynh (Family Link / Parental Supervision).',
+  payment_risk_blocked:
+    'Giao dịch bị hệ thống Google chặn do rủi ro thanh toán.',
+  system_channel_error:
+    'Lỗi kênh xử lý từ hệ thống nguồn; lượt đã được hoàn lại, vui lòng thử lại sau.',
   captcha_blocked: 'Google yêu cầu xác minh CAPTCHA / chống bot.',
   phone_verification_required: 'Google yêu cầu xác minh bằng số điện thoại.',
   phone_required: 'Google yêu cầu xác minh bằng số điện thoại.',
@@ -45,6 +57,10 @@ export const G3M_ERROR_CODE_VI = {
   timeout: 'Hết thời gian chờ xử lý tác vụ.',
   task_timeout: 'Hết thời gian chờ xử lý tác vụ.',
   unknown_error: 'Lỗi không xác định khi xử lý tài khoản.',
+  cannot_cancel_in_queue:
+    'Task đã vào hàng chờ chạy hoặc đang xử lý nên không thể huỷ.',
+  task_not_cancelable: 'Task hiện tại không thể huỷ.',
+  maintenance: 'Hệ thống G3M đang bảo trì và tạm ngừng thao tác ghi.',
   rate_limited: 'Vượt quá giới hạn tốc độ gửi yêu cầu. Vui lòng đợi một chút rồi thử lại.',
   upstream_unavailable: 'Hệ thống nguồn tạm thời không khả dụng.',
   submission_outcome_unknown:
@@ -110,11 +126,16 @@ export function normalizeStatusTextVi(status, rawStatusText) {
 
 export function translateG3mMessageVi(errorCode, rawMessage, options = {}) {
   const code = String(errorCode || '').trim().toLowerCase();
+  const clean = String(rawMessage || '').trim();
+  if (code === 'maintenance') {
+    return clean
+      ? `Hệ thống G3M đang bảo trì: ${clean}`
+      : G3M_ERROR_CODE_VI.maintenance;
+  }
   if (code && G3M_ERROR_CODE_VI[code]) {
     return G3M_ERROR_CODE_VI[code];
   }
 
-  const clean = String(rawMessage || '').trim();
   if (!clean) {
     if (options.status === 'failed' && options.refunded) {
       return 'Thất bại (Đã hoàn lại lượt)';

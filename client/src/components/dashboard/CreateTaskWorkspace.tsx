@@ -21,6 +21,7 @@ import { AccountRowEditor } from '@/components/dashboard/AccountRowEditor';
 import { useLanguage } from '@/contexts/LanguageContext';
 import type {
   AccountRow,
+  G3mMaintenanceState,
   ServicePlan,
   ServiceSettings,
   VerificationMethod,
@@ -31,6 +32,7 @@ import { cn } from '@/lib/utils';
 
 interface CreateTaskWorkspaceProps {
   isG3m: boolean;
+  g3mMaintenance?: G3mMaintenanceState | null;
   settings: ServiceSettings;
   plans: ServicePlan[];
   selectedPlanId: string;
@@ -54,6 +56,7 @@ interface CreateTaskWorkspaceProps {
 
 export function CreateTaskWorkspace({
   isG3m,
+  g3mMaintenance,
   settings,
   plans,
   selectedPlanId,
@@ -83,6 +86,9 @@ export function CreateTaskWorkspace({
   const subPriceText = currentPlan?.subscribe_quota
     ? t('quota_per_account', { quota: currentPlan.subscribe_quota })
     : t('full_sub_price');
+
+  const isG3mMaintenance = isG3m && Boolean(g3mMaintenance?.enabled);
+  const isMaintenanceBlocked = settings.maintenance_mode || isG3mMaintenance;
 
   return (
     <Card className="overflow-hidden">
@@ -363,9 +369,13 @@ export function CreateTaskWorkspace({
             )}
           </div>
 
-          {settings.maintenance_mode && (
+          {isMaintenanceBlocked && (
             <Alert variant="destructive" className="text-xs font-bold">
-              {t('maintenance_mode')}
+              {isG3mMaintenance
+                ? g3mMaintenance?.reason
+                  ? `${t('g3m_maintenance_banner')}: ${g3mMaintenance.reason}`
+                  : t('g3m_maintenance_banner')
+                : t('maintenance_mode')}
             </Alert>
           )}
 
@@ -385,7 +395,7 @@ export function CreateTaskWorkspace({
               type="button"
               variant="lime"
               size="lg"
-              disabled={submitting || settings.maintenance_mode}
+              disabled={submitting || isMaintenanceBlocked}
               onClick={onSubmit}
               className="sm:col-span-8"
             >

@@ -29,7 +29,6 @@ import { cn } from '@/lib/utils';
 
 interface TaskRowCardProps {
   task: TaskItem;
-  isG3m: boolean;
   isExpanded: boolean;
   onToggleExpand: () => void;
   onCopyLink: (url: string) => void;
@@ -38,7 +37,6 @@ interface TaskRowCardProps {
 
 export function TaskRowCard({
   task,
-  isG3m,
   isExpanded,
   onToggleExpand,
   onCopyLink,
@@ -84,6 +82,18 @@ export function TaskRowCard({
   }
   if (timeText) {
     metaParts.push(timeText);
+  }
+  if (
+    !isTerminalStatus(task.status) &&
+    task.eta_min_minutes != null &&
+    task.eta_max_minutes != null
+  ) {
+    metaParts.push(
+      t('eta_range', {
+        min: task.eta_min_minutes,
+        max: task.eta_max_minutes,
+      })
+    );
   }
   if (typeof task.charged_units === 'number' && task.charged_units > 0) {
     metaParts.push(
@@ -138,7 +148,7 @@ export function TaskRowCard({
               <span className="hidden sm:inline">{t('copy_link')}</span>
             </Button>
           )}
-          {!isG3m && (task.status === 'queued' || task.status === 'pending') && (
+          {(task.status === 'queued' || task.status === 'pending') && (
             <Button
               type="button"
               variant="destructive"

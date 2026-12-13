@@ -107,6 +107,8 @@ export function normalizeTask(raw, detail = null) {
     refunded_units: refunded ? 2 : 0,
     queue_position: raw?.queue_position ?? null,
     queue_total: raw?.queue_total ?? null,
+    eta_min_minutes: raw?.eta_min_minutes ?? null,
+    eta_max_minutes: raw?.eta_max_minutes ?? null,
     created_at: toIsoTimestamp(raw?.created_at),
     updated_at: toIsoTimestamp(raw?.updated_at),
   };
@@ -118,6 +120,8 @@ export function normalizeBalanceResponse(cardKey, data) {
   return {
     valid: remaining > 0,
     is_active: data?.disabled !== true,
+    disabled: Boolean(data?.disabled),
+    ...(data?.redeemable !== undefined ? { redeemable: Boolean(data.redeemable) } : {}),
     provider: 'g3m',
     product: data?.product || data?.product_code || 'gemini_3_months',
     masked_key: maskCardKey(cardKey),
@@ -126,6 +130,7 @@ export function normalizeBalanceResponse(cardKey, data) {
     remaining_quota_units: remaining * 2,
     total_quota_units: total * 2,
     used_uses: Number(data?.used_uses ?? data?.used ?? Math.max(0, total - remaining)),
+    maintenance: data?.maintenance || null,
     queue: data?.queue || null,
     ...(remaining === 0 ? { message: 'Thẻ đã hết lượt' } : {}),
   };
@@ -134,14 +139,16 @@ export function normalizeBalanceResponse(cardKey, data) {
 export function buildErrorPayload(status, data, fallbackMessage) {
   const errorCode =
     data?.error_code ||
-    (status === 429
+    (status === 503
+      ? 'maintenance'
+      : status === 429
       ? 'rate_limited'
       : status === 401
       ? 'invalid_cdk'
       : status === 403
       ? 'disabled_cdk'
       : 'upstream_error');
-  const rawMessage = data?.message || data?.detail || fallbackMessage;
+  const rawMessage = data?.reason || data?.message || data?.detail || fallbackMessage;
   const localized = translateG3mMessageVi(errorCode, rawMessage);
   return {
     success: false,
@@ -149,6 +156,7 @@ export function buildErrorPayload(status, data, fallbackMessage) {
     error_code: errorCode,
     message: localized,
     detail: localized,
+    ...(data?.reason !== undefined ? { reason: data.reason } : {}),
     ...(data?.retry_after !== undefined ? { retry_after: data.retry_after } : {}),
   };
 }

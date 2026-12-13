@@ -11,7 +11,6 @@ import type { CdkProvider, QueueActivityData, TaskItem } from '@/lib/api';
 
 interface TasksWorkspaceProps {
   provider: CdkProvider;
-  isG3m: boolean;
   tasks: TaskItem[];
   totalTaskCount: number;
   isDashboardLoading: boolean;
@@ -30,7 +29,6 @@ interface TasksWorkspaceProps {
 
 export function TasksWorkspace({
   provider,
-  isG3m,
   tasks,
   totalTaskCount,
   isDashboardLoading,
@@ -137,7 +135,6 @@ export function TasksWorkspace({
               <TaskRowCard
                 key={task.task_id}
                 task={task}
-                isG3m={isG3m}
                 isExpanded={Boolean(expandedTaskIds[task.task_id])}
                 onToggleExpand={() => onToggleExpand(task.task_id)}
                 onCopyLink={onCopyLink}

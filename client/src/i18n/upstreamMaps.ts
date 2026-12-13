@@ -212,6 +212,30 @@ export const ERROR_CODE_LABELS: Record<string, LocalizedPair> = {
     vi: 'Mã 2FA / khoá bí mật hoặc backup code không hợp lệ.',
     en: 'Valid 2FA credentials are required.',
   },
+  '2fa_option_unavailable_need_backup': {
+    vi: 'Tài khoản không khả dụng tuỳ chọn TOTP hiện tại; vui lòng dùng Backup Code (2 × 8 số).',
+    en: 'TOTP option is unavailable on this account; please use Backup Codes (2 × 8 digits).',
+  },
+  '2fa_option_unavailable_need_totp': {
+    vi: 'Tài khoản không khả dụng tuỳ chọn Backup Code; vui lòng dùng khoá Authenticator (Base32).',
+    en: 'Backup code option is unavailable on this account; please use Authenticator (Base32).',
+  },
+  '2fa_option_unavailable': {
+    vi: 'Phương thức xác minh 2FA hiện không khả dụng cho tài khoản này.',
+    en: 'The selected 2FA verification option is unavailable for this account.',
+  },
+  parental_supervision: {
+    vi: 'Tài khoản đang bị giới hạn giám sát phụ huynh (Family Link / Parental Supervision).',
+    en: 'Account is restricted by Parental Supervision / Family Link.',
+  },
+  payment_risk_blocked: {
+    vi: 'Giao dịch bị hệ thống Google chặn do rủi ro thanh toán.',
+    en: 'Blocked by Google payment risk check.',
+  },
+  system_channel_error: {
+    vi: 'Lỗi kênh xử lý từ hệ thống nguồn; lượt đã được hoàn lại, vui lòng thử lại sau.',
+    en: 'Upstream system channel error; quota has been refunded.',
+  },
   captcha_blocked: {
     vi: 'Google yêu cầu xác minh CAPTCHA / chống bot.',
     en: 'Blocked by Google CAPTCHA verification.',
@@ -271,6 +295,34 @@ export const ERROR_CODE_LABELS: Record<string, LocalizedPair> = {
   invalid_merge: {
     vi: 'Danh sách thẻ gộp không hợp lệ hoặc bị trùng.',
     en: 'Invalid or duplicate CDKs for merge.',
+  },
+  invalid_split: {
+    vi: 'Thông số tách thẻ không hợp lệ.',
+    en: 'Invalid CDK split parameters.',
+  },
+  insufficient_split_quota: {
+    vi: 'Số lượt còn lại không đủ để tách thẻ.',
+    en: 'Insufficient remaining uses to split this CDK.',
+  },
+  split_total_mismatch: {
+    vi: 'Tổng số lượt tách không khớp với số lượt còn lại của thẻ.',
+    en: 'Sum of split parts does not match remaining uses.',
+  },
+  invalid_batch: {
+    vi: 'Danh sách gửi hàng loạt không hợp lệ (cần 1–200 mục).',
+    en: 'Invalid batch size (1–200 items required).',
+  },
+  cannot_cancel_in_queue: {
+    vi: 'Task đã vào hàng chờ chạy hoặc đang xử lý nên không thể huỷ.',
+    en: 'Task is already in the execution queue and cannot be cancelled.',
+  },
+  task_not_cancelable: {
+    vi: 'Task hiện tại không thể huỷ.',
+    en: 'This task cannot be cancelled.',
+  },
+  maintenance: {
+    vi: 'Hệ thống G3M đang bảo trì và tạm ngừng thao tác ghi.',
+    en: 'G3M service is currently under maintenance for write operations.',
   },
   invalid_cdk: {
     vi: 'Mã CDK không hợp lệ hoặc không tồn tại.',
