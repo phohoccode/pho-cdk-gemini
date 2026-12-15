@@ -1,6 +1,5 @@
 import * as React from 'react';
 import {
-  Globe,
   AlertCircle,
   ShieldCheck,
   CreditCard,
@@ -35,7 +34,7 @@ export function UsageGuideModal({
   onOpenChange,
   requireConfirm = false,
 }: UsageGuideModalProps) {
-  const { lang, toggleLanguage, t } = useLanguage();
+  const { t } = useLanguage();
   const [acknowledged, setAcknowledged] = React.useState(!requireConfirm);
   const [dontShowAgain, setDontShowAgain] = React.useState(false);
 
@@ -121,20 +120,9 @@ export function UsageGuideModal({
     >
       <DialogContent className="max-w-2xl" closeDisabled={!acknowledged}>
         <DialogHeader>
-          <div className="flex items-center justify-between gap-2">
-            <DialogTitle className="!text-xl !font-bold sm:!text-2xl">
-              {t('guide')}
-            </DialogTitle>
-            <Button
-              type="button"
-              variant="neutral"
-              size="sm"
-              onClick={toggleLanguage}
-            >
-              <Globe className="h-4 w-4" />
-              <span className="font-mono uppercase">{lang}</span>
-            </Button>
-          </div>
+          <DialogTitle className="!text-xl !font-bold sm:!text-2xl">
+            {t('guide')}
+          </DialogTitle>
         </DialogHeader>
 
         {/* Quick 4-step workflow */}
