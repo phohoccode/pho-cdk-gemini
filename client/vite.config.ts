@@ -31,14 +31,30 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-          'radix-vendor': [
-            '@radix-ui/react-checkbox',
-            '@radix-ui/react-dialog',
-            '@radix-ui/react-select',
-          ],
-          'icons-vendor': ['lucide-react'],
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/');
+          if (
+            normalized.includes('/node_modules/react/') ||
+            normalized.includes('/node_modules/react-dom/') ||
+            normalized.includes('/node_modules/react-router') ||
+            normalized.includes('/node_modules/scheduler/')
+          ) {
+            return 'react-vendor';
+          }
+          if (normalized.includes('/node_modules/lucide-react/')) {
+            return 'icons-vendor';
+          }
+          if (
+            normalized.includes('/components/liquid-glass/engine.ts') ||
+            normalized.includes('/components/liquid-glass/dom-snapshot.ts') ||
+            normalized.includes('/components/liquid-glass/glass-sweep.ts') ||
+            normalized.includes('/components/liquid-glass/glass-wave') ||
+            normalized.includes('/components/liquid-glass/glass-gather.ts') ||
+            normalized.includes('/components/liquid-glass/controls/glass/')
+          ) {
+            return 'liquid-glass-engine';
+          }
+          return undefined;
         },
       },
     },

@@ -8,8 +8,7 @@ import {
   type CdkProvider,
 } from '@/lib/api';
 import { localizeErrorCode, localizeUpstreamMessage } from '@/lib/localize';
-import type { Language } from '@/i18n/translations';
-import type { TranslationKey } from '@/i18n/translations';
+import type { Language, TranslationKey } from '@/i18n/translations';
 
 const CARD_STORAGE_KEY = 'pho_active_card_key';
 const CARD_INFO_STORAGE_KEY = 'pho_cached_card_info';
@@ -83,26 +82,35 @@ export function useCardSession({
     cardInfo?.provider || detectCdkProvider(activeCardKey || '');
   const isG3m = activeProvider === 'g3m';
 
-  const verifyCard = React.useCallback(
-    async (overrideKey?: string) => {
+  const commitVerifiedCard = React.useCallback(
+    (key: string, info: CardInfo) => {
+      localStorage.setItem(CARD_STORAGE_KEY, key);
+      localStorage.setItem(CARD_INFO_STORAGE_KEY, JSON.stringify(info));
+      onCardActivated(info, false);
+      setCdkInput(key);
+      setActiveCardKey(key);
+      setCardInfo(info);
+      pushToast(
+        info.is_used_up
+          ? localizeUpstreamMessage(info.message, lang) ||
+              `${info.masked_key} (0 / ${info.total_quota})`
+          : `${t('verify_card')}: ${info.masked_key}`,
+        info.is_used_up ? 'info' : 'success'
+      );
+    },
+    [lang, onCardActivated, pushToast, t]
+  );
+
+  const prepareVerifyCard = React.useCallback(
+    async (overrideKey?: string): Promise<() => void> => {
       const key = normalizeCardKeyInput(overrideKey ?? cdkInput);
-      if (!key) return;
+      if (!key) {
+        throw new Error('EMPTY_CARD_KEY');
+      }
       setVerifying(true);
       try {
         const info = await api.verifyCard(key);
-        localStorage.setItem(CARD_STORAGE_KEY, key);
-        localStorage.setItem(CARD_INFO_STORAGE_KEY, JSON.stringify(info));
-        onCardActivated(info, false);
-        setCdkInput(key);
-        setActiveCardKey(key);
-        setCardInfo(info);
-        pushToast(
-          info.is_used_up
-            ? localizeUpstreamMessage(info.message, lang) ||
-                `${info.masked_key} (0 / ${info.total_quota})`
-            : `${t('verify_card')}: ${info.masked_key}`,
-          info.is_used_up ? 'info' : 'success'
-        );
+        return () => commitVerifiedCard(key, info);
       } catch (err) {
         pushToast(
           err instanceof ApiError
@@ -112,11 +120,26 @@ export function useCardSession({
             : t('verify_failed'),
           'error'
         );
+        throw err;
       } finally {
         setVerifying(false);
       }
     },
-    [cdkInput, lang, onCardActivated, pushToast, t]
+    [cdkInput, commitVerifiedCard, lang, pushToast, t]
+  );
+
+  const verifyCard = React.useCallback(
+    async (overrideKey?: string) => {
+      const key = normalizeCardKeyInput(overrideKey ?? cdkInput);
+      if (!key) return;
+      try {
+        const commit = await prepareVerifyCard(key);
+        commit();
+      } catch {
+        // Error toast already pushed inside prepareVerifyCard
+      }
+    },
+    [cdkInput, prepareVerifyCard]
   );
 
   const changeCard = React.useCallback(() => {
@@ -149,6 +172,7 @@ export function useCardSession({
     activeProvider,
     isG3m,
     verifyCard,
+    prepareVerifyCard,
     changeCard,
     updateCardInfo,
     switchActiveKey,

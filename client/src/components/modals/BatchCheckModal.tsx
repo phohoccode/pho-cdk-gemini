@@ -128,14 +128,14 @@ export function BatchCheckModal({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ListChecks className="h-5 w-5" />
+            <ListChecks className="h-5 w-5 text-sky-600 dark:text-sky-300" />
             <span>{t('batch_check_title')}</span>
           </DialogTitle>
           <DialogDescription>{t('batch_check_desc')}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <Textarea
               rows={4}
               value={cdksText}
@@ -145,7 +145,7 @@ export function BatchCheckModal({
               spellCheck={false}
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-xs font-bold text-neutral-700">
+              <span className="font-mono text-xs font-bold text-slate-600 dark:text-white/65">
                 {parsedCdks.length} / 200
               </span>
               <div className="flex items-center gap-2">
@@ -211,26 +211,26 @@ export function BatchCheckModal({
               </div>
 
               {response.has_active && (
-                <p className="font-mono text-[11px] font-bold text-neutral-700">
+                <p className="font-mono text-[11px] font-semibold text-sky-700 dark:text-sky-300">
                   {t('batch_polling_active')}
                 </p>
               )}
 
-              <div className="max-h-72 divide-y-2 divide-black overflow-y-auto rounded-[5px] border-2 border-black bg-white">
+              <div className="max-h-72 divide-y divide-slate-900/10 overflow-y-auto rounded-2xl border border-slate-900/10 bg-slate-900/[0.025] dark:divide-white/10 dark:border-white/12 dark:bg-white/[0.03]">
                 {response.results.map((item) => {
                   const rawKey = resolveOriginalCdk(item);
                   const lt = item.latest_task;
                   return (
                     <div
                       key={`${item.line}-${item.key_mask || item.category}`}
-                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                      className="cv-auto flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs transition-colors hover:bg-slate-900/[0.03] dark:hover:bg-white/[0.03]"
                     >
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono text-[11px] font-bold text-neutral-600">
+                          <span className="font-mono text-[11px] font-bold text-slate-500 dark:text-white/50">
                             #{item.line}
                           </span>
-                          <code className="font-mono font-bold">
+                          <code className="font-mono font-bold text-slate-900 dark:text-white">
                             {item.key_mask || rawKey || '—'}
                           </code>
                           <Badge
@@ -240,13 +240,13 @@ export function BatchCheckModal({
                             {getCategoryLabel(item.category)}
                           </Badge>
                           {item.ok && (
-                            <span className="font-mono text-[11px] font-bold text-neutral-700">
+                            <span className="font-mono text-[11px] font-bold text-slate-700 dark:text-white/75">
                               {item.remaining ?? 0} / {item.total ?? 0}
                             </span>
                           )}
                         </div>
                         {lt && (
-                          <p className="font-mono text-[11px] text-neutral-700">
+                          <p className="font-mono text-[11px] text-slate-600 dark:text-white/60">
                             {lt.email || `#${lt.task_id}`} · {lt.status}
                             {lt.queue_position != null && lt.queue_position > 0
                               ? ` #${lt.queue_position}${
@@ -262,7 +262,7 @@ export function BatchCheckModal({
                           </p>
                         )}
                         {!item.ok && (item.error_code || item.message) && (
-                          <p className="text-[11px] font-bold text-red-700">
+                          <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">
                             {localizeErrorCode(item.error_code, item.message, lang)}
                           </p>
                         )}
@@ -273,6 +273,7 @@ export function BatchCheckModal({
                           type="button"
                           variant="yellow"
                           size="sm"
+                          pull={false}
                           onClick={() => {
                             onSelectCardKey(rawKey);
                             handleOpenChange(false);

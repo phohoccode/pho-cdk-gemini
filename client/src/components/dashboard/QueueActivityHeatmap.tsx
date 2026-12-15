@@ -1,5 +1,7 @@
+import * as React from 'react';
 import { type CdkProvider, type QueueActivityData } from '@/lib/api';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useTheme, type ThemeMode } from '@/contexts/ThemeContext';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
 
@@ -16,20 +18,30 @@ function formatHm(ms: number): string {
   return `${hh}:${mm}`;
 }
 
-function getCellColor(count: number, max: number): string {
-  if (count <= 0 || max <= 0) return '#ffffff';
+function getCellColor(count: number, max: number, theme: ThemeMode): string {
+  if (count <= 0 || max <= 0) {
+    return theme === 'dark'
+      ? 'rgba(255, 255, 255, 0.04)'
+      : 'rgba(15, 23, 42, 0.05)';
+  }
   const ratio = count / max;
-  if (ratio <= 0.33) return '#faf4e8';
-  if (ratio <= 0.66) return '#ffe156';
-  return '#7bf1a8';
+  if (theme === 'dark') {
+    if (ratio <= 0.33) return 'rgba(56, 189, 248, 0.28)';
+    if (ratio <= 0.66) return 'rgba(56, 189, 248, 0.6)';
+    return 'rgba(52, 211, 153, 0.78)';
+  }
+  if (ratio <= 0.33) return 'rgba(14, 165, 233, 0.26)';
+  if (ratio <= 0.66) return 'rgba(14, 165, 233, 0.62)';
+  return 'rgba(16, 185, 129, 0.78)';
 }
 
-export function QueueActivityHeatmap({
+export const QueueActivityHeatmap = React.memo(function QueueActivityHeatmap({
   data,
   loading = false,
   provider,
 }: QueueActivityHeatmapProps) {
   const { t } = useLanguage();
+  const { theme } = useTheme();
   const isG3m = provider === 'g3m' || data?.provider === 'g3m';
 
   if (isG3m) {
@@ -43,23 +55,26 @@ export function QueueActivityHeatmap({
       <section
         aria-labelledby="queueActivityTitle"
         aria-busy={loading}
-        className="border-b-2 border-black bg-background px-3.5 py-3 sm:px-5"
+        className="border-b border-slate-900/10 bg-slate-900/[0.02] px-4 py-3 sm:px-5 dark:border-white/10 dark:bg-white/[0.02]"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 id="queueActivityTitle" className="text-xs font-bold">
+            <h3
+              id="queueActivityTitle"
+              className="text-xs font-bold text-slate-800 dark:text-white/85"
+            >
               {t('g3m_queue_title')}
             </h3>
             {updatedAt && !loading && (
-              <span className="font-mono text-[11px] font-medium text-neutral-600">
+              <span className="font-mono text-[11px] font-medium text-slate-500 dark:text-white/50">
                 · {t('g3m_queue_updated')} {updatedAt}
               </span>
             )}
           </div>
           {loading ? (
             <div className="flex items-center gap-2">
-              <Skeleton className="h-5 w-20" />
-              <Skeleton className="h-5 w-20" />
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-5 w-20 rounded-full" />
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
@@ -84,27 +99,30 @@ export function QueueActivityHeatmap({
     <section
       aria-labelledby="queueActivityTitle"
       aria-busy={loading}
-      className="border-b-2 border-black bg-background px-3.5 py-3 sm:px-5"
+      className="border-b border-slate-900/10 bg-slate-900/[0.02] px-4 py-3 sm:px-5 dark:border-white/10 dark:bg-white/[0.02]"
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-baseline gap-2">
-          <h3 id="queueActivityTitle" className="text-xs font-bold">
+          <h3
+            id="queueActivityTitle"
+            className="text-xs font-bold text-slate-800 dark:text-white/85"
+          >
             {t('queue_activity_title')}
           </h3>
           {loading ? (
             <Skeleton className="h-3.5 w-24" />
           ) : (
-            <span className="text-[11px] font-medium text-neutral-600">
+            <span className="text-[11px] font-medium text-slate-500 dark:text-white/50">
               · 0–{max} {t('per_5_min')}
             </span>
           )}
         </div>
         {loading ? (
-          <Skeleton className="h-5 w-16" />
+          <Skeleton className="h-5 w-16 rounded-full" />
         ) : (
           <strong
             aria-live="polite"
-            className="rounded-[4px] border border-black bg-white px-2 py-0.5 font-mono text-[11px] font-bold"
+            className="rounded-full border border-slate-900/12 bg-white/80 px-2.5 py-0.5 font-mono text-[11px] font-bold text-slate-800 dark:border-white/15 dark:bg-white/[0.07] dark:text-white/90"
           >
             {total} {t('tasks_unit')}
           </strong>
@@ -118,7 +136,7 @@ export function QueueActivityHeatmap({
       >
         {loading
           ? Array.from({ length: 24 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-3.5 rounded-[2px]" />
+              <Skeleton key={idx} className="h-3.5 rounded-[4px]" />
             ))
           : cells.map((cell) => {
               const range = `${formatHm(cell.start_ms)} - ${formatHm(cell.end_ms)}`;
@@ -128,12 +146,14 @@ export function QueueActivityHeatmap({
                   key={cell.start_ms}
                   title={label}
                   aria-label={label}
-                  style={{ backgroundColor: getCellColor(cell.count, max) }}
-                  className="h-3.5 rounded-[2px] border border-black"
+                  style={{
+                    backgroundColor: getCellColor(cell.count, max, theme),
+                  }}
+                  className="h-3.5 rounded-[4px] border border-slate-900/10 transition-colors dark:border-white/12"
                 />
               );
             })}
       </div>
     </section>
   );
-}
+});

@@ -80,7 +80,7 @@ export function UsageGuideModal({
     {
       icon: ShieldCheck,
       title: t('guide_2fa_title'),
-      bg: 'bg-neutral-100',
+      tint: 'bg-sky-500/10 text-sky-800 dark:text-sky-200',
       links: [
         { label: 'Google Security', href: 'https://myaccount.google.com/security' },
         { label: '2fa.live', href: 'https://2fa.live/' },
@@ -90,7 +90,7 @@ export function UsageGuideModal({
     {
       icon: CreditCard,
       title: t('guide_pay_title'),
-      bg: 'bg-nb-yellow/40',
+      tint: 'bg-amber-500/10 text-amber-800 dark:text-amber-200',
       links: [
         { label: 'payments.google.com', href: 'https://payments.google.com/' },
       ],
@@ -99,7 +99,7 @@ export function UsageGuideModal({
     {
       icon: Users,
       title: t('guide_fam_title'),
-      bg: 'bg-nb-lime/45',
+      tint: 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-200',
       links: [
         {
           label: 'Family Group',
@@ -113,24 +113,16 @@ export function UsageGuideModal({
   return (
     <Dialog
       open={open}
+      dismissible={acknowledged}
       onOpenChange={(next) => {
         if (!next && !acknowledged) return;
         if (!next) handleClose();
       }}
     >
-      <DialogContent
-        className="max-w-2xl"
-        closeDisabled={!acknowledged}
-        onEscapeKeyDown={(e) => {
-          if (!acknowledged) e.preventDefault();
-        }}
-        onPointerDownOutside={(e) => {
-          if (!acknowledged) e.preventDefault();
-        }}
-      >
+      <DialogContent className="max-w-2xl" closeDisabled={!acknowledged}>
         <DialogHeader>
           <div className="flex items-center justify-between gap-2">
-            <DialogTitle className="text-xl font-bold sm:text-2xl">
+            <DialogTitle className="!text-xl !font-bold sm:!text-2xl">
               {t('guide')}
             </DialogTitle>
             <Button
@@ -146,18 +138,17 @@ export function UsageGuideModal({
         </DialogHeader>
 
         {/* Quick 4-step workflow */}
-        <div className="divide-y-2 divide-black overflow-hidden rounded-[6px] border-2 border-black bg-background">
+        <div className="divide-y divide-slate-900/10 overflow-hidden rounded-2xl border border-slate-900/10 bg-slate-900/[0.025] dark:divide-white/10 dark:border-white/12 dark:bg-white/[0.03]">
           {steps.map((step) => (
-            <div
-              key={step.num}
-              className="flex items-start gap-3 p-3 sm:p-3.5"
-            >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border-2 border-black bg-nb-yellow text-xs font-bold sm:h-7 sm:w-7 sm:text-sm">
+            <div key={step.num} className="flex items-start gap-3 p-3.5">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-sky-500/35 bg-sky-500/12 text-xs font-bold text-sky-700 sm:h-7 sm:w-7 sm:text-sm dark:border-sky-400/40 dark:bg-sky-400/15 dark:text-sky-200">
                 {step.num}
               </span>
               <div>
-                <h4 className="text-xs font-bold sm:text-sm">{step.title}</h4>
-                <p className="mt-0.5 text-xs font-medium leading-relaxed text-neutral-800">
+                <h4 className="text-xs font-bold text-slate-900 sm:text-sm dark:text-white">
+                  {step.title}
+                </h4>
+                <p className="mt-0.5 text-xs font-medium leading-relaxed text-slate-600 dark:text-white/70">
                   {step.desc}
                 </p>
               </div>
@@ -166,17 +157,17 @@ export function UsageGuideModal({
         </div>
 
         {/* Detailed Account Preparation */}
-        <div className="space-y-3 border-t-2 border-black pt-4">
-          <div className="flex items-center gap-2 text-sm font-bold sm:text-base">
-            <AlertCircle className="h-5 w-5 shrink-0 text-black" />
+        <div className="space-y-3 border-t border-slate-900/10 pt-4 dark:border-white/10">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-900 sm:text-base dark:text-white">
+            <AlertCircle className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
             <span>{t('guide_warning_title')}</span>
           </div>
 
-          <div className="divide-y-2 divide-black overflow-hidden rounded-[6px] border-2 border-black bg-background">
-            {prepSections.map(({ icon: Icon, title, bg, links, items }) => (
+          <div className="divide-y divide-slate-900/10 overflow-hidden rounded-2xl border border-slate-900/10 bg-slate-900/[0.025] dark:divide-white/10 dark:border-white/12 dark:bg-white/[0.03]">
+            {prepSections.map(({ icon: Icon, title, tint, links, items }) => (
               <div key={title}>
                 <div
-                  className={`flex flex-wrap items-center justify-between gap-2 border-b-2 border-black px-3 py-2 ${bg}`}
+                  className={`flex flex-wrap items-center justify-between gap-2 border-b border-slate-900/10 px-3.5 py-2.5 dark:border-white/10 ${tint}`}
                 >
                   <span className="flex items-center gap-1.5 text-xs font-bold sm:text-sm">
                     <Icon className="h-4 w-4 shrink-0" />
@@ -189,7 +180,7 @@ export function UsageGuideModal({
                         href={lnk.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-[4px] border border-black bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-black shadow-[2px_2px_0px_0px_#000] transition-all hover:bg-nb-yellow active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-900/12 bg-white/85 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-800 transition-colors hover:bg-sky-500/15 hover:text-sky-900 dark:border-white/15 dark:bg-white/[0.08] dark:text-white/90 dark:hover:bg-sky-500/25 dark:hover:text-white"
                       >
                         <span>{lnk.label}</span>
                         <ExternalLink className="h-2.5 w-2.5" />
@@ -197,7 +188,7 @@ export function UsageGuideModal({
                     ))}
                   </div>
                 </div>
-                <ol className="list-decimal space-y-1 px-7 py-2.5 text-xs font-medium leading-relaxed text-neutral-900">
+                <ol className="list-decimal space-y-1 px-7 py-3 text-xs font-medium leading-relaxed text-slate-700 dark:text-white/80">
                   {items.map((item, idx) => (
                     <li key={idx}>{item}</li>
                   ))}
@@ -206,29 +197,34 @@ export function UsageGuideModal({
             ))}
           </div>
 
-          <Alert variant="warning" className="py-2.5 text-xs font-bold leading-relaxed">
+          <Alert
+            variant="warning"
+            className="py-2.5 text-xs font-semibold leading-relaxed"
+          >
             <span>{t('guide_runtime_note')}</span>
           </Alert>
         </div>
 
         {/* Ack checkboxes */}
-        <div className="space-y-2 border-t-2 border-black pt-3.5">
-          <label className="flex cursor-pointer items-center gap-2.5 text-xs font-bold sm:text-sm">
+        <div className="space-y-2.5 border-t border-slate-900/10 pt-3.5 dark:border-white/10">
+          <div className="flex items-center gap-2.5 text-xs font-bold sm:text-sm">
             <Checkbox
               checked={acknowledged}
               onCheckedChange={(v) => setAcknowledged(Boolean(v))}
+              label={t('guide_ack')}
             />
-            <span>{t('guide_ack')}</span>
-          </label>
-          <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-neutral-700">
+          </div>
+          <div className="flex items-center gap-2.5 text-xs font-medium">
             <Checkbox
               checked={dontShowAgain}
               onCheckedChange={(v) => setDontShowAgain(Boolean(v))}
+              label={t('guide_dont_show')}
             />
-            <span>{t('guide_dont_show')}</span>
-          </label>
+          </div>
           {!acknowledged && (
-            <p className="text-xs font-bold text-red-600">{t('guide_required')}</p>
+            <p className="text-xs font-semibold text-rose-600 dark:text-rose-300">
+              {t('guide_required')}
+            </p>
           )}
         </div>
 

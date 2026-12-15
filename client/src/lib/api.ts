@@ -126,7 +126,8 @@ export const api = {
 
   getQueueActivity: async (
     cardKey?: string,
-    provider?: CdkProvider
+    provider?: CdkProvider,
+    signal?: AbortSignal
   ): Promise<QueueActivityData> => {
     const resolvedProvider =
       provider || (cardKey ? detectCdkProvider(cardKey) : 'legacy');
@@ -138,6 +139,7 @@ export const api = {
       headers: cardKey
         ? { 'X-Card-Key': cardKey, 'X-CDK-Provider': resolvedProvider }
         : {},
+      signal,
     });
     return normalizeQueueActivityResponse(raw, resolvedProvider);
   },
@@ -181,7 +183,8 @@ export const api = {
     page = 1,
     account_query = '',
     page_size = 8,
-    provider?: CdkProvider
+    provider?: CdkProvider,
+    signal?: AbortSignal
   ) => {
     const resolvedProvider = provider || detectCdkProvider(card_key);
     const raw = await requestJson<{
@@ -199,6 +202,7 @@ export const api = {
         page,
         page_size,
       }),
+      signal,
     });
 
     const tasks = Array.isArray(raw.tasks) ? raw.tasks : [];

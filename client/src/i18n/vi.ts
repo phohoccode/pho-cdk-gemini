@@ -224,4 +224,12 @@ export const vi = {
   batch_cat_invalid: 'Lỗi',
   batch_polling_active: 'Đang tự động cập nhật các thẻ đang chạy mỗi 10 giây...',
   batch_invalid_count: 'Vui lòng nhập từ 1 đến 200 mã CDK.',
+  toast_title: 'Thông báo',
+  toast_less: 'Thu gọn',
+  toast_clear: 'Xoá hết',
+  clear_input: 'Xoá nội dung',
+  verified_card_label: 'Đã mở khoá thẻ',
+  submitted_label: 'Đã gửi task',
+  switch_to_light: 'Chuyển sang giao diện Sáng',
+  switch_to_dark: 'Chuyển sang giao diện Tối',
 } as const;

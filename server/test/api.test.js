@@ -773,13 +773,32 @@ describe('Pho CDK Local API', () => {
     const port = g3mServer.address().port;
 
     try {
-      const resp = await fetch(`http://127.0.0.1:${port}/api/stream`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-        body: JSON.stringify({ card_key: 'G3M-STREAM-1111', task_ids: ['3001'] }),
+      const sseResp = await new Promise((resolve, reject) => {
+        const req = http.request(
+          `http://127.0.0.1:${port}/api/stream`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'text/event-stream',
+              'Accept-Encoding': 'gzip',
+            },
+          },
+          (res) => {
+            let text = '';
+            res.setEncoding('utf8');
+            res.on('data', (chunk) => {
+              text += chunk;
+            });
+            res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }));
+          }
+        );
+        req.on('error', reject);
+        req.end(JSON.stringify({ card_key: 'G3M-STREAM-1111', task_ids: ['3001'] }));
       });
-      assert.equal(resp.status, 200);
-      const sseText = await resp.text();
+      assert.equal(sseResp.status, 200);
+      assert.equal(sseResp.headers['content-encoding'], undefined);
+      const sseText = sseResp.text;
       assert.ok(sseText.includes('event: hello'));
       assert.ok(sseText.includes('"status":"running"'));
       assert.ok(sseText.includes('"status":"success"'));
@@ -854,5 +873,49 @@ describe('Pho CDK Local API', () => {
       failedTask.error_message,
       'Không tìm thấy tài khoản Google; vui lòng kiểm tra lại địa chỉ email.'
     );
+  });
+
+  it('compresses JSON/static assets with gzip and sets immutable cache on hashed assets', async () => {
+    const queueResp = await new Promise((resolve, reject) => {
+      http
+        .get(
+          `${baseUrl}/api/queue-activity`,
+          { headers: { 'Accept-Encoding': 'gzip' } },
+          (res) => {
+            res.resume();
+            res.on('end', () => resolve({ status: res.statusCode, headers: res.headers }));
+          }
+        )
+        .on('error', reject);
+    });
+    assert.equal(queueResp.status, 200);
+    assert.equal(queueResp.headers['content-encoding'], 'gzip');
+
+    const assetsDir = path.resolve(process.cwd(), '../client/dist/assets');
+    if (fs.existsSync(assetsDir)) {
+      const jsFile = fs
+        .readdirSync(assetsDir)
+        .find((f) => f.startsWith('index-') && f.endsWith('.js'));
+      if (jsFile) {
+        const assetResp = await new Promise((resolve, reject) => {
+          http
+            .get(
+              `${baseUrl}/assets/${jsFile}`,
+              { headers: { 'Accept-Encoding': 'gzip' } },
+              (res) => {
+                res.resume();
+                res.on('end', () => resolve({ status: res.statusCode, headers: res.headers }));
+              }
+            )
+            .on('error', reject);
+        });
+        assert.equal(assetResp.status, 200);
+        assert.equal(assetResp.headers['content-encoding'], 'gzip');
+        assert.equal(
+          assetResp.headers['cache-control'],
+          'public, max-age=31536000, immutable'
+        );
+      }
+    }
   });
 });

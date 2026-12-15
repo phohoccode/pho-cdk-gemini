@@ -219,4 +219,12 @@ export const en: Record<keyof typeof vi, string> = {
   batch_cat_invalid: 'Invalid',
   batch_polling_active: 'Auto-refreshing active tasks every 10s...',
   batch_invalid_count: 'Please enter between 1 and 200 CDKs.',
+  toast_title: 'Notifications',
+  toast_less: 'Show less',
+  toast_clear: 'Clear',
+  clear_input: 'Clear input',
+  verified_card_label: 'Card Verified',
+  submitted_label: 'Tasks Submitted',
+  switch_to_light: 'Switch to Light mode',
+  switch_to_dark: 'Switch to Dark mode',
 };

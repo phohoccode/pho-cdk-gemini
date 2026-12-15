@@ -2,6 +2,24 @@ import { extractCardKeyFromRequest } from '../../utils/cardFormat.js';
 import { extractRetryAfterSeconds, sleep } from './client.js';
 import { normalizeTask, TERMINAL_STATUSES } from './mapper.js';
 
+const DETAIL_FETCH_CONCURRENCY = 4;
+
+async function mapWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(limit, items.length);
+
+  async function runWorker() {
+    while (nextIndex < items.length) {
+      const idx = nextIndex++;
+      results[idx] = await worker(items[idx], idx);
+    }
+  }
+
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  return results;
+}
+
 export function createG3mStreamHandler(client, options = {}) {
   const pollIntervalMs = Number(options.pollIntervalMs) || 10000;
 
@@ -61,17 +79,36 @@ export function createG3mStreamHandler(client, options = {}) {
               nextWaitMs = Math.max(10, retrySec) * 1000;
             } else if (batchRes.ok && batchData?.success && Array.isArray(batchData.tasks)) {
               cursor = Number(batchData.next_cursor ?? 0);
+              const detailTargets = batchData.tasks.filter((rawTask) => {
+                const status = String(rawTask.status || '').toLowerCase();
+                return status === 'success' || status === 'failed';
+              });
+
+              const detailByTaskId = new Map();
+              if (detailTargets.length > 0 && !closed) {
+                const details = await mapWithConcurrency(
+                  detailTargets,
+                  DETAIL_FETCH_CONCURRENCY,
+                  async (rawTask) => {
+                    if (closed) return null;
+                    return client.fetchTaskDetailCached(
+                      cardKey,
+                      rawTask.task_id,
+                      abortController.signal
+                    );
+                  }
+                );
+                detailTargets.forEach((rawTask, idx) => {
+                  if (details[idx]) {
+                    detailByTaskId.set(rawTask.task_id, details[idx]);
+                  }
+                });
+              }
+
               for (const rawTask of batchData.tasks) {
                 if (closed) break;
                 const status = String(rawTask.status || '').toLowerCase();
-                let detail = null;
-                if (status === 'success' || status === 'failed') {
-                  detail = await client.fetchTaskDetailCached(
-                    cardKey,
-                    rawTask.task_id,
-                    abortController.signal
-                  );
-                }
+                const detail = detailByTaskId.get(rawTask.task_id) ?? null;
                 const normalized = normalizeTask(rawTask, detail);
                 res.write(`event: task\ndata: ${JSON.stringify(normalized)}\n\n`);
                 if (TERMINAL_STATUSES.has(status)) {

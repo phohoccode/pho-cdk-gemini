@@ -1,3 +1,4 @@
+import * as React from 'react';
 import {
   Copy,
   XCircle,
@@ -30,12 +31,12 @@ import { cn } from '@/lib/utils';
 interface TaskRowCardProps {
   task: TaskItem;
   isExpanded: boolean;
-  onToggleExpand: () => void;
+  onToggleExpand: (taskId: string) => void;
   onCopyLink: (url: string) => void;
   onRequestCancel: (task: TaskItem) => void;
 }
 
-export function TaskRowCard({
+export const TaskRowCard = React.memo(function TaskRowCard({
   task,
   isExpanded,
   onToggleExpand,
@@ -107,11 +108,11 @@ export function TaskRowCard({
   }
 
   return (
-    <div className="p-3.5 sm:px-5 sm:py-4">
+    <div className="cv-auto p-4 transition-colors hover:bg-slate-900/[0.025] sm:px-5 sm:py-4 dark:hover:bg-white/[0.025]">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <strong className="min-w-0 max-w-full truncate font-mono text-xs sm:text-sm">
+            <strong className="min-w-0 max-w-full truncate font-mono text-xs text-slate-900 sm:text-sm dark:text-white">
               {displayEmail}
             </strong>
             <Badge
@@ -130,7 +131,7 @@ export function TaskRowCard({
             </Badge>
           </div>
           {metaParts.length > 0 && (
-            <p className="font-mono text-[11px] font-medium text-neutral-600">
+            <p className="font-mono text-[11px] font-medium text-slate-500 dark:text-white/55">
               {metaParts.join(' · ')}
             </p>
           )}
@@ -142,6 +143,7 @@ export function TaskRowCard({
               type="button"
               variant="lime"
               size="sm"
+              pull={false}
               onClick={() => onCopyLink(task.result_link!)}
             >
               <Copy className="h-3.5 w-3.5" />
@@ -153,6 +155,7 @@ export function TaskRowCard({
               type="button"
               variant="destructive"
               size="sm"
+              pull={false}
               aria-label={t('cancel_task_aria')}
               onClick={() => onRequestCancel(task)}
             >
@@ -165,23 +168,23 @@ export function TaskRowCard({
       {shouldShowDetail && (
         <div
           className={cn(
-            'mt-2.5 flex items-start gap-2 border-l-4 border-black px-3 py-2 text-xs leading-relaxed',
+            'mt-2.5 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs leading-relaxed',
             isFailure
-              ? 'bg-nb-red/20 font-bold text-black'
-              : 'bg-neutral-100 font-medium text-neutral-800'
+              ? 'border-rose-500/30 bg-rose-500/10 font-semibold text-rose-900 dark:border-rose-400/30 dark:bg-rose-500/12 dark:text-rose-100'
+              : 'border-slate-900/10 bg-slate-900/[0.03] font-medium text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/80'
           )}
         >
           {isFailure ? (
-            <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+            <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-300" />
           ) : (
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-neutral-700" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-300" />
           )}
           <span>{detailMessage}</span>
         </div>
       )}
 
       {steps.length > 0 && (
-        <div className="mt-2.5 space-y-2.5">
+        <div className="mt-3 space-y-2.5">
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
             <div
               className="flex w-full items-center gap-1 sm:flex-1"
@@ -193,25 +196,28 @@ export function TaskRowCard({
                   key={step.key || `${task.task_id}-${idx}`}
                   title={`${idx + 1}. ${localizeStepLabel(step, lang)}`}
                   className={cn(
-                    'h-2.5 flex-1 rounded-[2px] border border-black',
-                    step.state === 'done' && 'bg-nb-lime',
-                    step.state === 'active' && 'bg-nb-cyan animate-pulse',
+                    'h-2 flex-1 rounded-full border border-slate-900/10 transition-colors dark:border-white/10',
+                    step.state === 'done' &&
+                      'bg-emerald-500/85 dark:bg-emerald-400/85',
+                    step.state === 'active' &&
+                      'bg-sky-500 animate-pulse dark:bg-sky-400',
                     (step.state === 'failed' || step.state === 'cancelled') &&
-                      'bg-nb-red',
-                    step.state === 'pending' && 'bg-background'
+                      'bg-rose-500/85 dark:bg-rose-400/85',
+                    step.state === 'pending' &&
+                      'bg-slate-900/[0.08] dark:bg-white/[0.07]'
                   )}
                 />
               ))}
             </div>
 
-            <div className="flex w-full items-center justify-between gap-2 text-xs font-bold text-neutral-800 sm:w-auto sm:justify-end">
+            <div className="flex w-full items-center justify-between gap-2 text-xs font-semibold text-slate-600 sm:w-auto sm:justify-end dark:text-white/75">
               <span className="truncate font-mono text-[11px]">
                 {timelineSummary}
               </span>
               <button
                 type="button"
-                onClick={onToggleExpand}
-                className="inline-flex shrink-0 items-center gap-0.5 rounded-[4px] border border-black bg-background px-1.5 py-0.5 text-[10px] font-bold shadow-[2px_2px_0px_0px_#000] transition-all hover:bg-nb-yellow active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
+                onClick={() => onToggleExpand(task.task_id)}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-slate-900/12 bg-slate-900/[0.05] px-2.5 py-0.5 text-[10px] font-bold text-slate-700 transition-colors hover:bg-slate-900/[0.1] dark:border-white/15 dark:bg-white/[0.07] dark:text-white/85 dark:hover:bg-white/[0.14]"
               >
                 <span>{lang === 'vi' ? 'Chi tiết' : 'Steps'}</span>
                 {isExpanded ? (
@@ -226,7 +232,7 @@ export function TaskRowCard({
           {isExpanded && (
             <div
               className={cn(
-                'grid grid-cols-2 gap-1.5 border-t border-black/20 pt-2.5 sm:grid-cols-3',
+                'grid grid-cols-2 gap-1.5 border-t border-slate-900/10 pt-2.5 sm:grid-cols-3 dark:border-white/10',
                 steps.length <= 3 ? 'md:grid-cols-3' : 'md:grid-cols-4'
               )}
             >
@@ -234,15 +240,20 @@ export function TaskRowCard({
                 <div
                   key={step.key || `${task.task_id}-exp-${idx}`}
                   className={cn(
-                    'flex items-center gap-1.5 rounded-[3px] border border-black px-2 py-1 text-[11px] font-bold',
-                    step.state === 'done' && 'bg-nb-lime/70',
-                    step.state === 'active' && 'bg-nb-cyan/70',
+                    'flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold',
+                    step.state === 'done' &&
+                      'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-400/12 dark:text-emerald-200',
+                    step.state === 'active' &&
+                      'border-sky-500/35 bg-sky-500/12 text-sky-800 dark:border-sky-400/35 dark:bg-sky-400/15 dark:text-sky-200',
                     (step.state === 'failed' || step.state === 'cancelled') &&
-                      'bg-nb-red/70',
-                    step.state === 'pending' && 'bg-white text-neutral-600'
+                      'border-rose-500/30 bg-rose-500/10 text-rose-800 dark:border-rose-400/30 dark:bg-rose-500/15 dark:text-rose-200',
+                    step.state === 'pending' &&
+                      'border-slate-900/10 bg-slate-900/[0.03] text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/55'
                   )}
                 >
-                  <span className="font-mono text-[10px]">{idx + 1}.</span>
+                  <span className="font-mono text-[10px] opacity-75">
+                    {idx + 1}.
+                  </span>
                   <span className="truncate">
                     {localizeStepLabel(step, lang)}
                   </span>
@@ -254,18 +265,18 @@ export function TaskRowCard({
       )}
 
       {task.result_link && (
-        <div className="mt-2.5 flex items-center gap-2 border-l-4 border-black bg-nb-yellow/40 px-2.5 py-1.5 font-mono text-xs">
+        <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 font-mono text-xs dark:border-emerald-400/25">
           <a
             href={task.result_link}
             target="_blank"
             rel="noopener noreferrer"
-            className="truncate text-blue-800 underline"
+            className="truncate text-sky-700 underline decoration-sky-500/50 underline-offset-2 hover:text-sky-900 dark:text-sky-300 dark:decoration-sky-400/50 dark:hover:text-sky-200"
           >
             {task.result_link}
           </a>
-          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+          <ExternalLink className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-300" />
         </div>
       )}
     </div>
   );
-}
+});

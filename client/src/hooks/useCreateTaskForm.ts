@@ -14,6 +14,8 @@ import { localizeErrorCode, localizeUpstreamMessage } from '@/lib/localize';
 import { createEmptyRow } from '@/lib/taskUtils';
 import type { Language, TranslationKey } from '@/i18n/translations';
 
+let cachedLegacyPlans: ServicePlan[] | null = null;
+
 interface UseCreateTaskFormOptions {
   activeCardKey: string | null;
   isG3m: boolean;
@@ -22,7 +24,8 @@ interface UseCreateTaskFormOptions {
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
   pushToast: (message: string, variant?: 'info' | 'success' | 'error') => void;
   onCardRefreshed: (info: CardInfo) => void;
-  onSubmittedSuccess: () => Promise<void>;
+  onSubmittedSuccess: () => Promise<void> | void;
+  onPreloadTasksAfterSubmit?: () => Promise<void>;
 }
 
 export function useCreateTaskForm({
@@ -34,6 +37,7 @@ export function useCreateTaskForm({
   pushToast,
   onCardRefreshed,
   onSubmittedSuccess,
+  onPreloadTasksAfterSubmit,
 }: UseCreateTaskFormOptions) {
   const [plans, setPlans] = React.useState<ServicePlan[]>([]);
   const [selectedPlanId, setSelectedPlanId] = React.useState('');
@@ -53,16 +57,30 @@ export function useCreateTaskForm({
   );
 
   React.useEffect(() => {
+    if (!activeCardKey || isG3m) return;
+    if (cachedLegacyPlans) {
+      setPlans(cachedLegacyPlans);
+      if (cachedLegacyPlans.length > 0) {
+        setSelectedPlanId((prev) => prev || String(cachedLegacyPlans![0].id));
+      }
+      return;
+    }
+    let cancelled = false;
     api
       .getPlans()
       .then((res) => {
+        if (cancelled) return;
+        cachedLegacyPlans = res.plans;
         setPlans(res.plans);
         if (res.plans.length > 0) {
           setSelectedPlanId((prev) => prev || String(res.plans[0].id));
         }
       })
       .catch(() => {});
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCardKey, isG3m]);
 
   React.useEffect(() => {
     if (
@@ -154,8 +172,10 @@ export function useCreateTaskForm({
     );
   }, [default2faMethod, isG3m, pushToast, quickStats, t]);
 
-  const submitTasks = React.useCallback(async () => {
-    if (!activeCardKey) return;
+  const prepareSubmitTasks = React.useCallback(async (): Promise<() => void> => {
+    if (!activeCardKey) {
+      throw new Error('NO_ACTIVE_CARD');
+    }
 
     let candidateRows = rows.filter((r) => r.email.trim() || r.password.trim());
     if (candidateRows.length === 0 && quickStats.accounts.length > 0) {
@@ -178,7 +198,7 @@ export function useCreateTaskForm({
 
     if (candidateRows.length === 0) {
       pushToast(t('no_tasks_desc'), 'error');
-      return;
+      throw new Error('NO_CANDIDATE_ROWS');
     }
 
     const accountsText = candidateRows
@@ -240,42 +260,53 @@ export function useCreateTaskForm({
         res.submitted?.filter((s) => s.duplicate).length ?? 0;
 
       if (submittedCount > 0) {
-        setQuickText('');
-        setRows([createEmptyRow(isG3m ? default2faMethod : 'authenticator')]);
-        setDuplicateNotice('');
-        await onSubmittedSuccess();
-        pushToast(
-          failedCount
-            ? t('submitted_tasks_partial_toast', {
-                count: submittedCount,
-                failed: failedCount,
-              })
-            : t('submitted_tasks_toast', { count: submittedCount }),
-          'success'
-        );
-        if (duplicateCount > 0) {
-          pushToast(t('g3m_duplicate_info', { count: duplicateCount }), 'info');
+        if (onPreloadTasksAfterSubmit) {
+          await onPreloadTasksAfterSubmit().catch(() => {});
         }
-      } else {
-        const firstFail = res.failed?.[0];
+        return () => {
+          setQuickText('');
+          setRows([createEmptyRow(isG3m ? default2faMethod : 'authenticator')]);
+          setDuplicateNotice('');
+          void onSubmittedSuccess();
+          pushToast(
+            failedCount
+              ? t('submitted_tasks_partial_toast', {
+                  count: submittedCount,
+                  failed: failedCount,
+                })
+              : t('submitted_tasks_toast', { count: submittedCount }),
+            'success'
+          );
+          if (duplicateCount > 0) {
+            pushToast(t('g3m_duplicate_info', { count: duplicateCount }), 'info');
+          }
+        };
+      }
+
+      const firstFail = res.failed?.[0];
+      pushToast(
+        localizeErrorCode(
+          firstFail?.error_code,
+          firstFail?.reason || firstFail?.message || res.message,
+          lang
+        ) || t('no_tasks_submitted'),
+        'error'
+      );
+      throw new Error('NO_TASKS_SUBMITTED');
+    } catch (err) {
+      if (
+        !(err instanceof Error && err.message === 'NO_TASKS_SUBMITTED')
+      ) {
         pushToast(
-          localizeErrorCode(
-            firstFail?.error_code,
-            firstFail?.reason || firstFail?.message || res.message,
-            lang
-          ) || t('no_tasks_submitted'),
+          err instanceof ApiError
+            ? localizeErrorCode(err.errorCode, err.message, lang)
+            : err instanceof Error
+            ? localizeUpstreamMessage(err.message, lang)
+            : t('submit_failed'),
           'error'
         );
       }
-    } catch (err) {
-      pushToast(
-        err instanceof ApiError
-          ? localizeErrorCode(err.errorCode, err.message, lang)
-          : err instanceof Error
-          ? localizeUpstreamMessage(err.message, lang)
-          : t('submit_failed'),
-        'error'
-      );
+      throw err;
     } finally {
       setSubmitting(false);
     }
@@ -285,6 +316,7 @@ export function useCreateTaskForm({
     isG3m,
     lang,
     onCardRefreshed,
+    onPreloadTasksAfterSubmit,
     onSubmittedSuccess,
     pushToast,
     quickStats.accounts,
@@ -293,6 +325,15 @@ export function useCreateTaskForm({
     serviceType,
     t,
   ]);
+
+  const submitTasks = React.useCallback(async () => {
+    try {
+      const commit = await prepareSubmitTasks();
+      commit();
+    } catch {
+      // Error toast already pushed inside prepareSubmitTasks
+    }
+  }, [prepareSubmitTasks]);
 
   return {
     plans,
@@ -313,6 +354,7 @@ export function useCreateTaskForm({
     submitting,
     splitQuickAccounts,
     submitTasks,
+    prepareSubmitTasks,
     resetForm,
   };
 }

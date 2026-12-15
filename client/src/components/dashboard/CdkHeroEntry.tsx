@@ -1,18 +1,24 @@
 import * as React from 'react';
-import { KeyRound, ArrowRight, ListChecks } from 'lucide-react';
+import { ArrowRight, KeyRound, ListChecks } from 'lucide-react';
+import { GlassActionButton } from '@/components/liquid-glass/glass-action-button';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
+import { GlassFieldInput } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { PasteButton } from '@/components/ui/PasteButton';
 import { useLanguage } from '@/contexts/LanguageContext';
+import {
+  LIQUID_SWEEP_TUNE,
+  LIQUID_WAVE_COLORS,
+  useWarmSweep,
+} from '@/lib/sweepConfig';
 import { cn } from '@/lib/utils';
 
 interface CdkHeroEntryProps {
   cdkInput: string;
   onCdkInputChange: (value: string) => void;
   verifying: boolean;
-  onSubmit: (e: React.FormEvent) => void;
+  onPrepareVerify: () => Promise<() => void>;
   onOpenBatchCheck?: () => void;
 }
 
@@ -20,132 +26,180 @@ export function CdkHeroEntry({
   cdkInput,
   onCdkInputChange,
   verifying,
-  onSubmit,
+  onPrepareVerify,
   onOpenBatchCheck,
 }: CdkHeroEntryProps) {
   const { t } = useLanguage();
-  const cdkInputRef = React.useRef<HTMLInputElement | null>(null);
+  const cdkFieldWrapRef = React.useRef<HTMLDivElement | null>(null);
+  const pendingCommitRef = React.useRef<(() => void) | null>(null);
+  useWarmSweep('verifyCdkActionBtn', 'center');
 
   const heroSteps = [
-    { num: '01', text: t('hero_step1'), bg: 'bg-white' },
-    { num: '02', text: t('hero_step2'), bg: 'bg-nb-yellow' },
-    { num: '03', text: t('hero_step3'), bg: 'bg-nb-lime' },
+    {
+      num: '01',
+      text: t('hero_step1'),
+      pill: 'border-slate-900/12 bg-slate-900/[0.05] text-slate-800 dark:border-white/20 dark:bg-white/10 dark:text-white/90',
+    },
+    {
+      num: '02',
+      text: t('hero_step2'),
+      pill: 'border-sky-500/30 bg-sky-500/12 text-sky-700 dark:border-sky-400/35 dark:bg-sky-400/15 dark:text-sky-200',
+    },
+    {
+      num: '03',
+      text: t('hero_step3'),
+      pill: 'border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-400/15 dark:text-emerald-200',
+    },
   ];
 
-  return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 items-center px-3 py-5 sm:px-6 sm:py-10">
-      <div className="grid w-full grid-cols-1 items-stretch gap-4 sm:gap-6 lg:grid-cols-12">
-        <Card className="order-2 flex flex-col justify-between overflow-hidden bg-white lg:order-1 lg:col-span-7">
-          <div className="space-y-3 p-4 sm:space-y-4 sm:p-8">
-            <Badge
-              variant="yellow"
-              className="px-2.5 py-0.5 font-mono text-[11px] sm:px-3 sm:py-1 sm:text-xs"
-            >
-              {t('hero_badge')}
-            </Badge>
-            <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-4xl">
-              {t('hero_title')}
-            </h1>
-            <p className="max-w-xl text-sm font-medium leading-relaxed text-neutral-700 sm:text-base">
-              {t('hero_desc')}
-            </p>
-          </div>
+  const handleAction = async () => {
+    const commit = await onPrepareVerify();
+    pendingCommitRef.current = commit;
+  };
 
-          <div className="grid grid-cols-1 divide-y-2 divide-black border-t-2 border-black bg-background sm:grid-cols-3 sm:divide-x-2 sm:divide-y-0">
-            {heroSteps.map((step) => (
-              <div
-                key={step.num}
-                className="flex items-center gap-3 p-3.5 sm:flex-col sm:items-start sm:justify-between sm:gap-2.5 sm:p-4"
+  const handleSweepChange = () => {
+    const commit = pendingCommitRef.current;
+    pendingCommitRef.current = null;
+    commit?.();
+  };
+
+  return (
+    <main className="mx-auto flex w-full max-w-7xl flex-1 items-center px-3 py-6 sm:px-6 sm:py-12">
+      <div className="grid w-full grid-cols-1 items-stretch gap-5 sm:gap-6 lg:grid-cols-12">
+        <Card className="order-2 lg:order-1 lg:col-span-7">
+          <div className="flex h-full flex-col justify-between overflow-hidden rounded-[inherit]">
+            <div className="space-y-4 p-5 sm:space-y-5 sm:p-8">
+              <Badge
+                variant="default"
+                className="px-3 py-1 font-mono text-[11px] sm:text-xs"
               >
-                <span
-                  className={cn(
-                    'inline-flex h-7 w-10 shrink-0 items-center justify-center rounded-[4px] border-2 border-black font-mono text-xs font-bold',
-                    step.bg
-                  )}
+                {t('hero_badge')}
+              </Badge>
+              <h1 className="text-2xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl dark:text-white">
+                {t('hero_title')}
+              </h1>
+              <p className="max-w-xl text-sm font-medium leading-relaxed text-slate-600 sm:text-base dark:text-white/70">
+                {t('hero_desc')}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 divide-y divide-slate-900/10 border-t border-slate-900/10 bg-slate-900/[0.02] sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-white/10 dark:border-white/10 dark:bg-white/[0.025]">
+              {heroSteps.map((step) => (
+                <div
+                  key={step.num}
+                  className="flex items-center gap-3 p-4 sm:flex-col sm:items-start sm:justify-between sm:gap-3 sm:p-5"
                 >
-                  {step.num}
-                </span>
-                <p className="text-xs font-bold leading-snug">{step.text}</p>
-              </div>
-            ))}
+                  <span
+                    className={cn(
+                      'inline-flex h-7 w-10 shrink-0 items-center justify-center rounded-full border font-mono text-xs font-bold',
+                      step.pill
+                    )}
+                  >
+                    {step.num}
+                  </span>
+                  <p className="text-xs font-semibold leading-snug text-slate-700 dark:text-white/85">
+                    {step.text}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </Card>
 
-        <Card className="order-1 flex flex-col overflow-hidden bg-white lg:order-2 lg:col-span-5">
-          <div className="flex items-center justify-between border-b-2 border-black bg-nb-yellow px-4 py-3 sm:px-6 sm:py-4">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-[5px] border-2 border-black bg-white sm:h-9 sm:w-9">
-                <KeyRound className="h-4 w-4" />
-              </span>
-              <h2 className="text-base font-bold sm:text-lg">{t('enter_cdk')}</h2>
+        <Card className="order-1 lg:order-2 lg:col-span-5">
+          <div className="flex h-full flex-col overflow-hidden rounded-[inherit]">
+            <div className="flex items-center justify-between border-b border-slate-900/10 bg-sky-500/[0.08] px-5 py-3.5 sm:px-6 sm:py-4 dark:border-white/10 dark:bg-sky-500/10">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-sky-500/25 bg-sky-500/12 text-sky-600 sm:h-9 sm:w-9 dark:border-sky-400/35 dark:bg-sky-400/15 dark:text-sky-300">
+                  <KeyRound className="h-4 w-4" />
+                </span>
+                <h2 className="text-base font-bold text-slate-900 sm:text-lg dark:text-white">
+                  {t('enter_cdk')}
+                </h2>
+              </div>
+              <Badge variant="neutral" className="font-mono text-[11px]">
+                CDK
+              </Badge>
             </div>
-            <Badge variant="neutral" className="font-mono text-[11px]">
-              CDK
-            </Badge>
-          </div>
 
-          <form
-            onSubmit={onSubmit}
-            className="flex flex-1 flex-col justify-center space-y-4 p-4 sm:p-6"
-          >
-            <div className="space-y-2">
-              <label
-                htmlFor="cdkInput"
-                className="block text-xs font-bold uppercase tracking-wider text-neutral-700"
-              >
-                {t('card_key')}
-              </label>
-              <div className="relative">
-                <Input
-                  ref={cdkInputRef}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                document.getElementById('verifyCdkActionBtn')?.click();
+              }}
+              className="flex flex-1 flex-col justify-center space-y-4 p-5 sm:p-6"
+            >
+              <div className="space-y-2" ref={cdkFieldWrapRef}>
+                <label
+                  htmlFor="cdkInput"
+                  className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-white/65"
+                >
+                  {t('card_key')}
+                </label>
+                <GlassFieldInput
                   id="cdkInput"
+                  size="lg"
                   value={cdkInput}
-                  onChange={(e) => onCdkInputChange(e.target.value)}
+                  onValueChange={(next) => onCdkInputChange(next)}
                   placeholder={t('cdk_placeholder')}
-                  className="h-12 pr-12 font-mono text-sm"
+                  inputClassName="font-mono text-sm"
                   autoComplete="off"
                   spellCheck={false}
+                  end={
+                    !cdkInput.trim() ? (
+                      <PasteButton
+                        size="sm"
+                        onPaste={(text) => {
+                          onCdkInputChange(text.trim());
+                          cdkFieldWrapRef.current
+                            ?.querySelector('input')
+                            ?.focus();
+                        }}
+                      />
+                    ) : undefined
+                  }
                 />
-                <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
-                  <PasteButton
-                    size="md"
-                    onPaste={(text) => {
-                      onCdkInputChange(text.trim());
-                      cdkInputRef.current?.focus();
-                    }}
-                    className="pointer-events-auto"
-                  />
-                </div>
               </div>
-            </div>
 
-            <Button
-              type="submit"
-              variant="default"
-              size="lg"
-              disabled={verifying || !cdkInput.trim()}
-              className="w-full justify-between px-5"
-            >
-              <span>{verifying ? t('verifying') : t('verify_card')}</span>
-              <ArrowRight className="h-5 w-5" />
-            </Button>
-
-            {onOpenBatchCheck && (
-              <Button
-                type="button"
-                variant="neutral"
-                size="default"
-                onClick={onOpenBatchCheck}
-                className="w-full"
+              <GlassActionButton
+                id="verifyCdkActionBtn"
+                material="tinted"
+                size="lg"
+                aria-label={t('verify_card')}
+                disabled={verifying || !cdkInput.trim()}
+                pendingLabel={t('verifying')}
+                successLabel={t('verified_card_label')}
+                errorLabel={t('verify_card')}
+                onAction={handleAction}
+                icon={<ArrowRight className="h-4 w-4" />}
+                sweep={{
+                  from: 'center',
+                  colors: LIQUID_WAVE_COLORS,
+                  tune: LIQUID_SWEEP_TUNE,
+                  change: handleSweepChange,
+                }}
+                className="w-full justify-between bg-[#0088ff] text-white transition-colors duration-300 disabled:!opacity-70 data-[state=success]:bg-emerald-500 data-[state=success]:text-white"
               >
-                <ListChecks className="h-4 w-4" />
-                <span>{t('batch_check_btn')}</span>
-              </Button>
-            )}
-          </form>
+                {t('verify_card')}
+              </GlassActionButton>
 
-          <div className="border-t-2 border-black bg-background px-4 py-3 text-xs font-medium text-neutral-800 sm:px-6">
-            {t('enter_to_start')}
+              {onOpenBatchCheck && (
+                <Button
+                  type="button"
+                  variant="neutral"
+                  size="default"
+                  onClick={onOpenBatchCheck}
+                  className="w-full"
+                >
+                  <ListChecks className="h-4 w-4" />
+                  <span>{t('batch_check_btn')}</span>
+                </Button>
+              )}
+            </form>
+
+            <div className="border-t border-slate-900/10 bg-slate-900/[0.02] px-5 py-3 text-xs font-medium text-slate-600 sm:px-6 dark:border-white/10 dark:bg-white/[0.02] dark:text-white/60">
+              {t('enter_to_start')}
+            </div>
           </div>
         </Card>
       </div>

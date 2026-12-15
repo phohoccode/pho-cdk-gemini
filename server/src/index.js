@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,6 +25,24 @@ export function createApp(options = {}) {
       : (process.env.G3M_UPSTREAM_URL ?? DEFAULT_G3M_UPSTREAM_URL).trim();
 
   app.use(cors());
+  app.use(
+    compression({
+      filter(req, res) {
+        if (req.path === '/api/stream' || req.originalUrl?.startsWith('/api/stream')) {
+          return false;
+        }
+        const accept = String(req.headers.accept || '');
+        if (accept.includes('text/event-stream')) {
+          return false;
+        }
+        const contentType = String(res.getHeader('Content-Type') || '');
+        if (contentType.includes('text/event-stream')) {
+          return false;
+        }
+        return compression.filter(req, res);
+      },
+    })
+  );
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/healthz', (_req, res) => {
@@ -55,13 +74,16 @@ export function createApp(options = {}) {
     app.use(
       express.static(clientDist, {
         setHeaders(res, filePath) {
-          if (filePath.endsWith('sw.js')) {
+          const normalizedPath = filePath.replace(/\\/g, '/');
+          if (normalizedPath.endsWith('sw.js')) {
             res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-          } else if (filePath.endsWith('manifest.webmanifest')) {
+          } else if (normalizedPath.endsWith('manifest.webmanifest')) {
             res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
             res.setHeader('Cache-Control', 'no-cache');
-          } else if (filePath.endsWith('index.html')) {
+          } else if (normalizedPath.endsWith('index.html')) {
             res.setHeader('Cache-Control', 'no-cache');
+          } else if (normalizedPath.includes('/assets/')) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
           }
         },
       })

@@ -41,8 +41,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     [lang]
   );
 
+  const value = React.useMemo(
+    () => ({ lang, toggleLanguage, setLang, t }),
+    [lang, toggleLanguage, setLang, t]
+  );
+
   return (
-    <LanguageContext.Provider value={{ lang, toggleLanguage, setLang, t }}>
+    <LanguageContext.Provider value={value}>
       {children}
     </LanguageContext.Provider>
   );

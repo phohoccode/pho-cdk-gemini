@@ -11,7 +11,7 @@ interface PasteButtonProps {
 }
 
 /**
- * Compact Neubrutalist icon button that reads plain text from the clipboard
+ * Compact CSS Liquid Glass icon button that reads plain text from the clipboard
  * and passes it to the parent input handler with localized toast feedback.
  */
 export function PasteButton({
@@ -54,7 +54,7 @@ export function PasteButton({
       aria-label={t('paste_action')}
       title={t('paste_action')}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-[5px] border-2 border-black bg-white text-black shadow-[2px_2px_0px_0px_#000] transition-all hover:bg-nb-yellow active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
+        'liquid-glass-pill inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-700 transition-[transform,background-color,color] duration-150 hover:text-slate-950 active:scale-[0.93] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] disabled:cursor-not-allowed disabled:opacity-45 dark:text-white/85 dark:hover:text-white',
         size === 'sm' ? 'h-7 w-7' : 'h-8 w-8',
         className
       )}
