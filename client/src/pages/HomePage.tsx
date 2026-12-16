@@ -9,6 +9,7 @@ import {
   ApiError,
   detectCdkProvider,
   type CardSelection,
+  type CardTaskStats,
   type CdkProvider,
   type G3mMaintenanceState,
   type SavedCardEntry,
@@ -53,6 +54,11 @@ const AddCardsModal = React.lazy(() =>
     default: m.AddCardsModal,
   }))
 );
+const CardListModal = React.lazy(() =>
+  import('@/components/modals/CardListModal').then((m) => ({
+    default: m.CardListModal,
+  }))
+);
 const ConfirmModal = React.lazy(() =>
   import('@/components/modals/ConfirmModal').then((m) => ({
     default: m.ConfirmModal,
@@ -87,6 +93,20 @@ function isAbortError(err: unknown): boolean {
   );
 }
 
+function summarizeTaskStats(items: TaskItem[]): CardTaskStats {
+  let active = 0;
+  let success = 0;
+  let failed = 0;
+  for (const item of items) {
+    if (isActiveStatus(item.status)) active += 1;
+    else if (isSuccessStatus(item.status)) success += 1;
+    else if (isFailureStatus(item.status) || item.status === 'cancelled') {
+      failed += 1;
+    }
+  }
+  return { active, success, failed };
+}
+
 interface HomePageProps {
   settings: ServiceSettings;
 }
@@ -106,8 +126,8 @@ export function HomePage({ settings }: HomePageProps) {
   const [tasks, setTasks] = React.useState<TaskItem[]>([]);
   const [unifiedTasks, setUnifiedTasks] = React.useState<TaskItem[]>([]);
   const [statusFilter, setStatusFilter] = React.useState<TaskStatusFilter>('all');
-  const [activeCountByCard, setActiveCountByCard] = React.useState<
-    Record<string, number>
+  const [taskStatsByCard, setTaskStatsByCard] = React.useState<
+    Record<string, CardTaskStats>
   >({});
   const [createTargetCardKey, setCreateTargetCardKey] = React.useState<string>('');
 
@@ -119,6 +139,8 @@ export function HomePage({ settings }: HomePageProps) {
   // Modals (lazy-mounted on first open)
   const [addCardsOpen, setAddCardsOpen] = React.useState(false);
   const [addCardsMounted, setAddCardsMounted] = React.useState(false);
+  const [cardListOpen, setCardListOpen] = React.useState(false);
+  const [cardListMounted, setCardListMounted] = React.useState(false);
   const [pendingCancelTask, setPendingCancelTask] =
     React.useState<TaskItem | null>(null);
   const [cancelModalMounted, setCancelModalMounted] = React.useState(false);
@@ -132,7 +154,9 @@ export function HomePage({ settings }: HomePageProps) {
   const skipNextAutoLoadRef = React.useRef(false);
   const resetFormRef = React.useRef<() => void>(() => {});
   const unifiedTasksRef = React.useRef<TaskItem[]>(unifiedTasks);
+  const taskStatsByCardRef = React.useRef<Record<string, CardTaskStats>>(taskStatsByCard);
   unifiedTasksRef.current = unifiedTasks;
+  taskStatsByCardRef.current = taskStatsByCard;
 
   React.useEffect(() => {
     const trimmed = searchInput.trim();
@@ -182,7 +206,7 @@ export function HomePage({ settings }: HomePageProps) {
     setTasksLoading(false);
     setTasks([]);
     setUnifiedTasks([]);
-    setActiveCountByCard({});
+    setTaskStatsByCard({});
     setSearchInput('');
     setDebouncedSearchQuery('');
     setStatusFilter('all');
@@ -266,14 +290,19 @@ export function HomePage({ settings }: HomePageProps) {
         if (seq !== loadSeqRef.current) return;
         const sorted = sortUnifiedTasks(tasksRes.tasks);
         setTasks(sorted);
-        const activeCount = sorted.filter((item) =>
-          isActiveStatus(item.status)
-        ).length;
-        setActiveCountByCard((prev) =>
-          prev[cardKey] === activeCount
-            ? prev
-            : { ...prev, [cardKey]: activeCount }
-        );
+        const cardStats = summarizeTaskStats(sorted);
+        setTaskStatsByCard((prev) => {
+          const cur = prev[cardKey];
+          if (
+            cur &&
+            cur.active === cardStats.active &&
+            cur.success === cardStats.success &&
+            cur.failed === cardStats.failed
+          ) {
+            return prev;
+          }
+          return { ...prev, [cardKey]: cardStats };
+        });
       } catch (err) {
         if (isAbortError(err)) return;
         throw err;
@@ -378,23 +407,23 @@ export function HomePage({ settings }: HomePageProps) {
         const sorted = sortUnifiedTasks(merged);
         setUnifiedTasks(sorted);
 
-        const nextActiveCounts: Record<string, number> = {};
-        for (const c of cards) {
-          nextActiveCounts[c.cardKey] = 0;
-        }
-        for (const item of sorted) {
-          if (item.source_card_key && isActiveStatus(item.status)) {
-            nextActiveCounts[item.source_card_key] =
-              (nextActiveCounts[item.source_card_key] || 0) + 1;
+        const nextStatsMap: Record<string, CardTaskStats> = isPartial
+          ? { ...taskStatsByCardRef.current }
+          : {};
+        for (const r of fetchedByCard) {
+          if (r.ok || !isPartial) {
+            nextStatsMap[r.cardKey] = summarizeTaskStats(r.tasks);
           }
         }
-        setActiveCountByCard(nextActiveCounts);
+        setTaskStatsByCard(nextStatsMap);
 
         if (isPartial) {
           const completedCardKeys = cardsToFetch
             .map((c) => c.cardKey)
             .filter(
-              (k) => (prevActiveByCard.get(k) || 0) > (nextActiveCounts[k] || 0)
+              (k) =>
+                (prevActiveByCard.get(k) || 0) >
+                (nextStatsMap[k]?.active || 0)
             );
           if (completedCardKeys.length > 0) {
             void runWithConcurrency(completedCardKeys, 4, async (cardKey) => {
@@ -516,6 +545,23 @@ export function HomePage({ settings }: HomePageProps) {
     []
   );
 
+  React.useEffect(() => {
+    if (isAllCardsMode || !activeCardKey || tasksLoading) return;
+    const nextStats = summarizeTaskStats(tasks);
+    setTaskStatsByCard((prev) => {
+      const cur = prev[activeCardKey];
+      if (
+        cur &&
+        cur.active === nextStats.active &&
+        cur.success === nextStats.success &&
+        cur.failed === nextStats.failed
+      ) {
+        return prev;
+      }
+      return { ...prev, [activeCardKey]: nextStats };
+    });
+  }, [isAllCardsMode, activeCardKey, tasks, tasksLoading]);
+
   const handleTerminalTask = React.useCallback(() => {
     if (!activeCardKey) return;
     api
@@ -542,12 +588,12 @@ export function HomePage({ settings }: HomePageProps) {
   // Smart active-only polling in All Cards mode
   const activeUnifiedCardKeysStr = React.useMemo(() => {
     if (!isAllCardsMode) return '';
-    return Object.entries(activeCountByCard)
-      .filter(([, count]) => count > 0)
+    return Object.entries(taskStatsByCard)
+      .filter(([, stats]) => stats.active > 0)
       .map(([key]) => key)
       .sort()
       .join('|');
-  }, [isAllCardsMode, activeCountByCard]);
+  }, [isAllCardsMode, taskStatsByCard]);
 
   React.useEffect(() => {
     if (!isAllCardsMode || !activeUnifiedCardKeysStr) return;
@@ -786,6 +832,20 @@ export function HomePage({ settings }: HomePageProps) {
     setAddCardsOpen(true);
   }, []);
 
+  const handleOpenCardList = React.useCallback(() => {
+    setCardListMounted(true);
+    setCardListOpen(true);
+    const missingKeys = savedCardsRef.current
+      .map((c) => c.cardKey)
+      .filter((k) => !taskStatsByCardRef.current[k]);
+    if (missingKeys.length > 0) {
+      loadUnifiedTasks(savedCardsRef.current, {
+        silent: true,
+        onlyCardKeys: missingKeys,
+      }).catch(() => {});
+    }
+  }, [loadUnifiedTasks]);
+
   const handleOpenChangeCard = React.useCallback(() => {
     setChangeCardModalMounted(true);
     setChangeCardConfirmOpen(true);
@@ -795,6 +855,14 @@ export function HomePage({ settings }: HomePageProps) {
     setCancelModalMounted(true);
     setPendingCancelTask(task);
   }, []);
+
+  const isMultiCard = savedCards.length > 1;
+
+  React.useEffect(() => {
+    if (!isMultiCard && cardListOpen) {
+      setCardListOpen(false);
+    }
+  }, [isMultiCard, cardListOpen]);
 
   if (savedCards.length === 0) {
     return (
@@ -811,7 +879,6 @@ export function HomePage({ settings }: HomePageProps) {
   const g3mMaintenance: G3mMaintenanceState | null = effectiveCreateIsG3m
     ? effectiveCreateCard?.cardInfo.maintenance || null
     : null;
-  const isMultiCard = savedCards.length > 1;
 
   return (
     <main className="mx-auto w-full max-w-7xl px-0 py-2 sm:px-6 sm:py-6">
@@ -843,18 +910,16 @@ export function HomePage({ settings }: HomePageProps) {
         >
           <CardSidebar
             savedCards={savedCards}
-            selection={selection}
             isAllCardsMode={isAllCardsMode}
             cardInfo={cardInfo}
             isG3m={isG3m}
             refreshing={refreshing}
             isDashboardLoading={isDashboardLoading}
             totalTaskCount={taskView.totalAll}
-            activeCountByCard={activeCountByCard}
+            taskStatsByCard={taskStatsByCard}
             activeTab={activeTab}
             onSelectTab={setActiveTab}
-            onSelectCard={handleSelectCard}
-            onRemoveCard={removeCard}
+            onOpenCardList={handleOpenCardList}
             onOpenAddCards={handleOpenAddCards}
             onOpenChangeCard={handleOpenChangeCard}
             onRefreshQuota={handleRefreshQuota}
@@ -918,6 +983,23 @@ export function HomePage({ settings }: HomePageProps) {
           </React.Suspense>
         </section>
       </div>
+
+      {cardListMounted && (
+        <React.Suspense fallback={null}>
+          <CardListModal
+            open={cardListOpen}
+            onOpenChange={setCardListOpen}
+            savedCards={savedCards}
+            selection={selection}
+            isAllCardsMode={isAllCardsMode}
+            taskStatsByCard={taskStatsByCard}
+            onSelectCard={handleSelectCard}
+            onRemoveCard={removeCard}
+            onOpenAddCards={handleOpenAddCards}
+            onOpenClearAll={handleOpenChangeCard}
+          />
+        </React.Suspense>
+      )}
 
       {addCardsMounted && (
         <React.Suspense fallback={null}>

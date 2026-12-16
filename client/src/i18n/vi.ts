@@ -270,4 +270,10 @@ export const vi = {
   target_card_option: '{provider} · {card} (còn {remaining}/{total})',
   active_count_short: '{count} đang chạy',
   edit_rows_toggle: 'Chỉnh sửa từng dòng',
+  card_quota_left: 'Còn {remaining}/{total}',
+  card_quota_empty: 'Hết {remaining}/{total}',
+  card_status_running: 'Đang chạy',
+  card_status_failed: 'Bị lỗi',
+  card_status_done: 'Đã xong',
+  card_status_ready: 'Sẵn sàng',
 } as const;

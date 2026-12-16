@@ -265,4 +265,10 @@ export const en: Record<keyof typeof vi, string> = {
   target_card_option: '{provider} · {card} ({remaining}/{total} left)',
   active_count_short: '{count} active',
   edit_rows_toggle: 'Edit rows manually',
+  card_quota_left: '{remaining}/{total} left',
+  card_quota_empty: 'Empty {remaining}/{total}',
+  card_status_running: 'Running',
+  card_status_failed: 'Error',
+  card_status_done: 'Done',
+  card_status_ready: 'Ready',
 };

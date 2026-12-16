@@ -18,6 +18,7 @@ export type {
   AccountRow,
   CardInfo,
   CardSelection,
+  CardTaskStats,
   CdkProvider,
   G3mMaintenanceState,
   G3mQueueSnapshot,

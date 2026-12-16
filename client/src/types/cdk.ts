@@ -15,6 +15,12 @@ export interface SavedCardEntry {
   addedAt: number;
 }
 
+export interface CardTaskStats {
+  active: number;
+  success: number;
+  failed: number;
+}
+
 export interface G3mQueueSnapshot {
   queued: number;
   subscribing: number;
