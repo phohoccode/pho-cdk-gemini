@@ -15,10 +15,15 @@ import {
 } from '../src/lib/localize.ts';
 import { normalizeQueueActivityResponse } from '../src/lib/queueUtils.ts';
 import {
+  filterTasksByStatus,
   formatQuotaFromUnits,
   getStatusBadgeVariant,
+  getTaskUniqueKey,
   isFailureStatus,
   isTerminalStatus,
+  parseCardKeysInput,
+  runWithConcurrency,
+  sortUnifiedTasks,
   summarizeTimeline,
 } from '../src/lib/taskUtils.ts';
 
@@ -187,5 +192,64 @@ describe('Client Utilities', () => {
     );
     assert.equal(legacyQueue.provider, 'legacy');
     assert.equal(legacyQueue.cells.length, 24);
+  });
+
+  it('parses multi-card keys, sorts/filters unified tasks, and caps concurrency', async () => {
+    const keys = parseCardKeysInput(
+      '  p3m-aaa-111 \n g3m-BbB-222, P3M-AAA-111; g3m-CcC-333 \n'
+    );
+    assert.deepEqual(keys, ['P3M-AAA-111', 'g3m-BbB-222', 'g3m-CcC-333']);
+
+    const unified = sortUnifiedTasks([
+      {
+        task_id: '1',
+        status: 'success',
+        updated_at: '2026-12-16T10:00:00Z',
+        source_card_key: 'P3M-AAA-111',
+      },
+      {
+        task_id: '2',
+        status: 'running',
+        updated_at: '2026-12-16T09:00:00Z',
+        source_card_key: 'g3m-BbB-222',
+      },
+      {
+        task_id: '3',
+        status: 'failed',
+        updated_at: '2026-12-16T11:00:00Z',
+        source_card_key: 'P3M-AAA-111',
+      },
+      {
+        task_id: '4',
+        status: 'queued',
+        updated_at: '2026-12-16T09:30:00Z',
+        source_card_key: 'g3m-CcC-333',
+      },
+    ]);
+
+    // Active tasks (queued/running) come first, ordered newest first
+    assert.deepEqual(
+      unified.map((t) => t.task_id),
+      ['4', '2', '3', '1']
+    );
+    assert.equal(filterTasksByStatus(unified, 'active').length, 2);
+    assert.equal(filterTasksByStatus(unified, 'success').length, 1);
+    assert.equal(filterTasksByStatus(unified, 'failed').length, 1);
+    assert.equal(
+      getTaskUniqueKey({ task_id: '10', source_card_key: 'g3m-BbB-222' }),
+      'g3m-BbB-222:10'
+    );
+
+    let inflight = 0;
+    let maxInflight = 0;
+    const out = await runWithConcurrency([1, 2, 3, 4, 5, 6], 2, async (n) => {
+      inflight += 1;
+      maxInflight = Math.max(maxInflight, inflight);
+      await new Promise((r) => setTimeout(r, 10));
+      inflight -= 1;
+      return n * 10;
+    });
+    assert.equal(maxInflight, 2);
+    assert.deepEqual(out, [10, 20, 30, 40, 50, 60]);
   });
 });

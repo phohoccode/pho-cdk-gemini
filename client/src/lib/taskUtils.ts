@@ -1,9 +1,12 @@
 import type { Language } from '../i18n/translations.ts';
 import type {
   AccountRow,
+  TaskItem,
   TaskProgressStep,
+  TaskStatusFilter,
   VerificationMethod,
 } from '../types/cdk.ts';
+import { normalizeCardKeyInput } from './http.ts';
 import { localizeStepLabel } from './localize.ts';
 
 export function createEmptyRow(
@@ -34,6 +37,10 @@ export function getStatusBadgeVariant(
   return 'neutral';
 }
 
+export function isSuccessStatus(status: string): boolean {
+  return ['done', 'success', 'bind_success'].includes(status);
+}
+
 export function isFailureStatus(status: string): boolean {
   return ['failed', 'bind_failed', 'daohao'].includes(status);
 }
@@ -48,6 +55,79 @@ export function isTerminalStatus(status: string): boolean {
     'daohao',
     'cancelled',
   ].includes(status);
+}
+
+export function isActiveStatus(status: string): boolean {
+  return !isTerminalStatus(status);
+}
+
+export function parseCardKeysInput(raw: string): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const part of raw.split(/[\r\n,;]+/)) {
+    const normalized = normalizeCardKeyInput(part);
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    result.push(normalized);
+  }
+  return result;
+}
+
+export function getTaskUniqueKey(task: Pick<TaskItem, 'task_id' | 'source_card_key'>): string {
+  return task.source_card_key ? `${task.source_card_key}:${task.task_id}` : task.task_id;
+}
+
+function getTaskTimestamp(task: TaskItem): number {
+  const raw = task.updated_at || task.created_at;
+  if (!raw) return 0;
+  const ms = Date.parse(raw);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+export function sortUnifiedTasks(tasks: TaskItem[]): TaskItem[] {
+  return [...tasks].sort((a, b) => {
+    const aActive = isActiveStatus(a.status) ? 1 : 0;
+    const bActive = isActiveStatus(b.status) ? 1 : 0;
+    if (aActive !== bActive) return bActive - aActive;
+    const timeDiff = getTaskTimestamp(b) - getTaskTimestamp(a);
+    if (timeDiff !== 0) return timeDiff;
+    return String(b.task_id).localeCompare(String(a.task_id));
+  });
+}
+
+export function filterTasksByStatus(
+  tasks: TaskItem[],
+  filter: TaskStatusFilter
+): TaskItem[] {
+  if (filter === 'all') return tasks;
+  if (filter === 'active') return tasks.filter((t) => isActiveStatus(t.status));
+  if (filter === 'success') return tasks.filter((t) => isSuccessStatus(t.status));
+  if (filter === 'failed') {
+    return tasks.filter(
+      (t) => isFailureStatus(t.status) || t.status === 'cancelled'
+    );
+  }
+  return tasks;
+}
+
+export async function runWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(Math.max(1, limit), items.length);
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (nextIndex < items.length) {
+        const current = nextIndex++;
+        results[current] = await worker(items[current], current);
+      }
+    })
+  );
+  return results;
 }
 
 export function formatQuotaFromUnits(units: number): string {

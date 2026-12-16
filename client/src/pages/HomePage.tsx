@@ -8,19 +8,32 @@ import {
   api,
   ApiError,
   detectCdkProvider,
-  type CardInfo,
+  type CardSelection,
+  type CdkProvider,
   type G3mMaintenanceState,
   type QueueActivityData,
+  type SavedCardEntry,
   type ServiceSettings,
   type TaskItem,
+  type TaskStatusFilter,
   type WorkspaceTab,
 } from '@/lib/api';
 import { localizeErrorCode, localizeUpstreamMessage } from '@/lib/localize';
 import { runPageSweep } from '@/lib/sweepConfig';
+import {
+  filterTasksByStatus,
+  isActiveStatus,
+  isFailureStatus,
+  isSuccessStatus,
+  runWithConcurrency,
+  sortUnifiedTasks,
+} from '@/lib/taskUtils';
 import { useCardSession } from '@/hooks/useCardSession';
 import { useTaskStream } from '@/hooks/useTaskStream';
 import { useCreateTaskForm } from '@/hooks/useCreateTaskForm';
 import { CdkHeroEntry } from '@/components/dashboard/CdkHeroEntry';
+
+const UNIFIED_PAGE_SIZE = 10;
 
 const loadCardSidebar = () => import('@/components/dashboard/CardSidebar');
 const loadTasksWorkspace = () => import('@/components/dashboard/TasksWorkspace');
@@ -44,6 +57,11 @@ const RechargeModal = React.lazy(() =>
 const BatchCheckModal = React.lazy(() =>
   import('@/components/modals/BatchCheckModal').then((m) => ({
     default: m.BatchCheckModal,
+  }))
+);
+const AddCardsModal = React.lazy(() =>
+  import('@/components/modals/AddCardsModal').then((m) => ({
+    default: m.AddCardsModal,
   }))
 );
 const ConfirmModal = React.lazy(() =>
@@ -95,21 +113,33 @@ export function HomePage({ settings }: HomePageProps) {
     Record<string, boolean>
   >({});
 
-  // Tasks & queue state
+  // Single-card tasks & queue state
   const [tasks, setTasks] = React.useState<TaskItem[]>([]);
   const [totalTaskCount, setTotalTaskCount] = React.useState(0);
+  const [queueActivity, setQueueActivity] =
+    React.useState<QueueActivityData | null>(null);
+
+  // Unified multi-card tasks state
+  const [unifiedTasks, setUnifiedTasks] = React.useState<TaskItem[]>([]);
+  const [statusFilter, setStatusFilter] = React.useState<TaskStatusFilter>('all');
+  const [activeCountByCard, setActiveCountByCard] = React.useState<
+    Record<string, number>
+  >({});
+  const [createTargetCardKey, setCreateTargetCardKey] = React.useState<string>('');
+
+  // Shared search & pagination
   const [searchInput, setSearchInput] = React.useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = React.useState('');
   const [page, setPage] = React.useState(1);
   const [totalPages, setTotalPages] = React.useState(1);
-  const [queueActivity, setQueueActivity] =
-    React.useState<QueueActivityData | null>(null);
 
   // Modals (lazy-mounted on first open)
   const [rechargeOpen, setRechargeOpen] = React.useState(false);
   const [rechargeMounted, setRechargeMounted] = React.useState(false);
   const [batchCheckOpen, setBatchCheckOpen] = React.useState(false);
   const [batchCheckMounted, setBatchCheckMounted] = React.useState(false);
+  const [addCardsOpen, setAddCardsOpen] = React.useState(false);
+  const [addCardsMounted, setAddCardsMounted] = React.useState(false);
   const [pendingCancelTask, setPendingCancelTask] =
     React.useState<TaskItem | null>(null);
   const [cancelModalMounted, setCancelModalMounted] = React.useState(false);
@@ -125,8 +155,10 @@ export function HomePage({ settings }: HomePageProps) {
   const prevLoadedCardRef = React.useRef<string | null>(null);
   const skipNextAutoLoadRef = React.useRef(false);
   const resetFormRef = React.useRef<() => void>(() => {});
+  const unifiedTasksRef = React.useRef<TaskItem[]>(unifiedTasks);
   pageRef.current = page;
   searchQueryRef.current = debouncedSearchQuery;
+  unifiedTasksRef.current = unifiedTasks;
 
   React.useEffect(() => {
     const trimmed = searchInput.trim();
@@ -140,16 +172,30 @@ export function HomePage({ settings }: HomePageProps) {
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
-  const handleCardActivated = React.useCallback(
-    (info: CardInfo, isRestoreFromCache: boolean) => {
+  const handleWorkspaceActivated = React.useCallback(
+    (
+      nextSelection: CardSelection,
+      cards: SavedCardEntry[],
+      isRestoreFromCache: boolean
+    ) => {
       setTasksLoading(true);
-      setActiveTab(info.remaining_quota_units > 0 ? 'create' : 'tasks');
+      if (nextSelection === 'all' && cards.length > 1) {
+        setActiveTab('tasks');
+      } else {
+        const target =
+          cards.find((c) => c.cardKey === nextSelection) || cards[0];
+        setActiveTab(
+          target && target.cardInfo.remaining_quota_units > 0 ? 'create' : 'tasks'
+        );
+      }
       if (!isRestoreFromCache) {
         setTasks([]);
+        setUnifiedTasks([]);
         setTotalTaskCount(0);
         setQueueActivity(null);
         setSearchInput('');
         setDebouncedSearchQuery('');
+        setStatusFilter('all');
         setPage(1);
         resetFormRef.current();
       }
@@ -163,24 +209,35 @@ export function HomePage({ settings }: HomePageProps) {
     dashboardAbortRef.current = null;
     setTasksLoading(false);
     setTasks([]);
+    setUnifiedTasks([]);
+    setActiveCountByCard({});
     setTotalTaskCount(0);
     setQueueActivity(null);
     setSearchInput('');
     setDebouncedSearchQuery('');
+    setStatusFilter('all');
     setPage(1);
+    setCreateTargetCardKey('');
     resetFormRef.current();
   }, []);
 
   const {
     cdkInput,
     setCdkInput,
+    savedCards,
+    selection,
+    isAllCardsMode,
+    selectedCard,
     activeCardKey,
     cardInfo,
     verifying,
     activeProvider,
     isG3m,
+    selectCard,
     verifyCard,
     prepareVerifyCard,
+    addCards,
+    removeCard,
     changeCard,
     updateCardInfo,
     switchActiveKey,
@@ -188,14 +245,35 @@ export function HomePage({ settings }: HomePageProps) {
     lang,
     t,
     pushToast,
-    onCardActivated: handleCardActivated,
+    onWorkspaceActivated: handleWorkspaceActivated,
     onCardCleared: handleCardCleared,
   });
 
+  const savedCardsRef = React.useRef(savedCards);
+  savedCardsRef.current = savedCards;
+
+  // Keep createTargetCardKey valid when savedCards changes
   React.useEffect(() => {
-    if (activeCardKey || cdkInput.trim().length < 6) return;
+    if (savedCards.length === 0) {
+      setCreateTargetCardKey('');
+      return;
+    }
+    if (
+      createTargetCardKey &&
+      savedCards.some((c) => c.cardKey === createTargetCardKey)
+    ) {
+      return;
+    }
+    const withQuota = savedCards.find(
+      (c) => c.cardInfo.remaining_quota_units > 0
+    );
+    setCreateTargetCardKey((withQuota || savedCards[0]).cardKey);
+  }, [savedCards, createTargetCardKey]);
+
+  React.useEffect(() => {
+    if (savedCards.length > 0 || cdkInput.trim().length < 6) return;
     preloadDashboardChunks();
-  }, [activeCardKey, cdkInput]);
+  }, [savedCards.length, cdkInput]);
 
   const loadDashboardData = React.useCallback(
     async (
@@ -237,6 +315,16 @@ export function HomePage({ settings }: HomePageProps) {
         setTotalTaskCount(tasksRes.pagination.total);
         setPage(tasksRes.pagination.page);
         setTotalPages(tasksRes.pagination.total_pages);
+        if (!q.trim()) {
+          const activeCount = tasksRes.tasks.filter((item) =>
+            isActiveStatus(item.status)
+          ).length;
+          setActiveCountByCard((prev) =>
+            prev[cardKey] === activeCount
+              ? prev
+              : { ...prev, [cardKey]: activeCount }
+          );
+        }
         if (includeQueueActivity && activityRes) {
           setQueueActivity(activityRes);
         }
@@ -252,27 +340,182 @@ export function HomePage({ settings }: HomePageProps) {
     []
   );
 
+  const loadUnifiedTasks = React.useCallback(
+    async (
+      cards: SavedCardEntry[],
+      options?: { silent?: boolean; onlyCardKeys?: string[] }
+    ) => {
+      const silent = Boolean(options?.silent);
+      const isPartial = Boolean(options?.onlyCardKeys?.length);
+      let seq = loadSeqRef.current;
+      let signal: AbortSignal | undefined;
+
+      if (!isPartial) {
+        seq = ++loadSeqRef.current;
+        dashboardAbortRef.current?.abort();
+        const controller = new AbortController();
+        dashboardAbortRef.current = controller;
+        signal = controller.signal;
+      }
+
+      if (!silent) {
+        setTasksLoading(true);
+      }
+
+      const targetKeySet = isPartial ? new Set(options!.onlyCardKeys) : null;
+      const cardsToFetch = targetKeySet
+        ? cards.filter((c) => targetKeySet.has(c.cardKey))
+        : cards;
+
+      try {
+        const fetchedByCard = await runWithConcurrency(
+          cardsToFetch,
+          4,
+          async (entry) => {
+            try {
+              const res = await api.listTasks(
+                entry.cardKey,
+                1,
+                '',
+                50,
+                entry.provider,
+                signal
+              );
+              const tagged: TaskItem[] = res.tasks.map((item) => ({
+                ...item,
+                source_card_key: entry.cardKey,
+                source_masked_key: entry.cardInfo.masked_key,
+                source_provider: entry.provider,
+              }));
+              return { ok: true as const, cardKey: entry.cardKey, tasks: tagged };
+            } catch (err) {
+              if (isAbortError(err)) throw err;
+              return { ok: false as const, cardKey: entry.cardKey, tasks: [] as TaskItem[] };
+            }
+          }
+        );
+
+        if (!isPartial && seq !== loadSeqRef.current) return;
+
+        const prevActiveByCard = new Map<string, number>();
+        for (const tItem of unifiedTasksRef.current) {
+          if (tItem.source_card_key && isActiveStatus(tItem.status)) {
+            prevActiveByCard.set(
+              tItem.source_card_key,
+              (prevActiveByCard.get(tItem.source_card_key) || 0) + 1
+            );
+          }
+        }
+
+        const fetchedMap = new Map(
+          fetchedByCard.filter((r) => r.ok).map((r) => [r.cardKey, r.tasks])
+        );
+        const validCardKeys = new Set(cards.map((c) => c.cardKey));
+
+        let merged: TaskItem[];
+        if (isPartial) {
+          const retained = unifiedTasksRef.current.filter(
+            (item) =>
+              item.source_card_key &&
+              validCardKeys.has(item.source_card_key) &&
+              !fetchedMap.has(item.source_card_key)
+          );
+          merged = [
+            ...retained,
+            ...Array.from(fetchedMap.values()).flat(),
+          ];
+        } else {
+          merged = Array.from(fetchedMap.values()).flat();
+        }
+
+        const sorted = sortUnifiedTasks(merged);
+        setUnifiedTasks(sorted);
+
+        const nextActiveCounts: Record<string, number> = {};
+        for (const c of cards) {
+          nextActiveCounts[c.cardKey] = 0;
+        }
+        for (const item of sorted) {
+          if (item.source_card_key && isActiveStatus(item.status)) {
+            nextActiveCounts[item.source_card_key] =
+              (nextActiveCounts[item.source_card_key] || 0) + 1;
+          }
+        }
+        setActiveCountByCard(nextActiveCounts);
+
+        // If any polled card finished active task(s), refresh its quota silently
+        if (isPartial) {
+          const completedCardKeys = cardsToFetch
+            .map((c) => c.cardKey)
+            .filter(
+              (k) => (prevActiveByCard.get(k) || 0) > (nextActiveCounts[k] || 0)
+            );
+          if (completedCardKeys.length > 0) {
+            void runWithConcurrency(completedCardKeys, 4, async (cardKey) => {
+              try {
+                const info = await api.verifyCard(cardKey);
+                updateCardInfo(info, cardKey);
+              } catch {
+                // ignore background refresh error
+              }
+            });
+          }
+        }
+      } catch (err) {
+        if (isAbortError(err)) return;
+        throw err;
+      } finally {
+        if (!silent && (!isPartial || seq === loadSeqRef.current)) {
+          setTasksLoading(false);
+        }
+      }
+    },
+    [updateCardInfo]
+  );
+
   React.useEffect(() => {
     return () => {
       dashboardAbortRef.current?.abort();
     };
   }, []);
 
+  // Determine which card is targeted by CreateTaskWorkspace
+  const effectiveCreateCard: SavedCardEntry | null = React.useMemo(() => {
+    if (!isAllCardsMode) return selectedCard;
+    return (
+      savedCards.find((c) => c.cardKey === createTargetCardKey) ||
+      savedCards.find((c) => c.cardInfo.remaining_quota_units > 0) ||
+      savedCards[0] ||
+      null
+    );
+  }, [isAllCardsMode, selectedCard, savedCards, createTargetCardKey]);
+
+  const effectiveCreateCardKey = effectiveCreateCard?.cardKey ?? null;
+  const effectiveCreateIsG3m = effectiveCreateCard?.provider === 'g3m';
+
   const form = useCreateTaskForm({
-    activeCardKey,
-    isG3m,
+    activeCardKey: effectiveCreateCardKey,
+    isG3m: effectiveCreateIsG3m,
     settings,
     lang,
     t,
     pushToast,
-    onCardRefreshed: updateCardInfo,
+    onCardRefreshed: (info) => {
+      if (effectiveCreateCardKey) {
+        updateCardInfo(info, effectiveCreateCardKey);
+      }
+    },
     onPreloadTasksAfterSubmit: async () => {
-      if (!activeCardKey) return;
-      skipNextAutoLoadRef.current = true;
-      await loadDashboardData(activeCardKey, 1, searchQueryRef.current, {
-        silent: true,
-        includeQueueActivity: true,
-      });
+      if (isAllCardsMode) {
+        skipNextAutoLoadRef.current = true;
+        await loadUnifiedTasks(savedCardsRef.current, { silent: true });
+      } else if (activeCardKey) {
+        skipNextAutoLoadRef.current = true;
+        await loadDashboardData(activeCardKey, 1, searchQueryRef.current, {
+          silent: true,
+          includeQueueActivity: true,
+        });
+      }
     },
     onSubmittedSuccess: () => {
       setPage(1);
@@ -281,7 +524,29 @@ export function HomePage({ settings }: HomePageProps) {
   });
   resetFormRef.current = form.resetForm;
 
+  const savedCardKeysSignature = React.useMemo(
+    () => savedCards.map((c) => c.cardKey).join('|'),
+    [savedCards]
+  );
+
+  // Load data when selection / page / search / saved cards change
   React.useEffect(() => {
+    if (savedCards.length === 0) {
+      prevLoadedCardRef.current = null;
+      return;
+    }
+
+    if (isAllCardsMode) {
+      if (skipNextAutoLoadRef.current) {
+        skipNextAutoLoadRef.current = false;
+        prevLoadedCardRef.current = '__all__';
+        return;
+      }
+      prevLoadedCardRef.current = '__all__';
+      loadUnifiedTasks(savedCardsRef.current).catch(() => {});
+      return;
+    }
+
     if (!activeCardKey) {
       prevLoadedCardRef.current = null;
       return;
@@ -296,8 +561,18 @@ export function HomePage({ settings }: HomePageProps) {
     loadDashboardData(activeCardKey, page, debouncedSearchQuery, {
       includeQueueActivity: isCardTransition,
     }).catch(() => {});
-  }, [activeCardKey, page, debouncedSearchQuery, loadDashboardData]);
+  }, [
+    isAllCardsMode,
+    savedCardKeysSignature,
+    savedCards.length,
+    activeCardKey,
+    page,
+    debouncedSearchQuery,
+    loadDashboardData,
+    loadUnifiedTasks,
+  ]);
 
+  // Single-card SSE streaming
   const handleTasksPatch = React.useCallback(
     (patches: Array<Partial<TaskItem> & { task_id: string }>) => {
       const patchMap = new Map(patches.map((p) => [p.task_id, p]));
@@ -317,7 +592,10 @@ export function HomePage({ settings }: HomePageProps) {
 
   const handleTerminalTask = React.useCallback(() => {
     if (!activeCardKey) return;
-    api.verifyCard(activeCardKey).then(updateCardInfo).catch(() => {});
+    api
+      .verifyCard(activeCardKey)
+      .then((info) => updateCardInfo(info, activeCardKey))
+      .catch(() => {});
     api
       .getQueueActivity(activeCardKey, activeProvider)
       .then(setQueueActivity)
@@ -335,7 +613,7 @@ export function HomePage({ settings }: HomePageProps) {
   }, [activeCardKey, loadDashboardData]);
 
   useTaskStream({
-    activeCardKey,
+    activeCardKey: isAllCardsMode ? null : activeCardKey,
     activeProvider,
     isG3m,
     tasks,
@@ -344,27 +622,163 @@ export function HomePage({ settings }: HomePageProps) {
     onFallbackRefresh: handleFallbackRefresh,
   });
 
+  // Smart active-only polling in All Cards mode
+  const activeUnifiedCardKeysStr = React.useMemo(() => {
+    if (!isAllCardsMode) return '';
+    return Object.entries(activeCountByCard)
+      .filter(([, count]) => count > 0)
+      .map(([key]) => key)
+      .sort()
+      .join('|');
+  }, [isAllCardsMode, activeCountByCard]);
+
+  React.useEffect(() => {
+    if (!isAllCardsMode || !activeUnifiedCardKeysStr) return;
+    const activeKeys = activeUnifiedCardKeysStr.split('|').filter(Boolean);
+    if (activeKeys.length === 0) return;
+
+    const poll = () => {
+      if (document.visibilityState === 'hidden') return;
+      loadUnifiedTasks(savedCardsRef.current, {
+        silent: true,
+        onlyCardKeys: activeKeys,
+      }).catch(() => {});
+    };
+
+    const timer = window.setInterval(poll, 8000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        poll();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [isAllCardsMode, activeUnifiedCardKeysStr, loadUnifiedTasks]);
+
+  // Derived unified view filtering & pagination
+  const unifiedView = React.useMemo(() => {
+    if (!isAllCardsMode) {
+      return {
+        pageTasks: tasks,
+        totalFiltered: totalTaskCount,
+        totalPages: totalPages,
+        safePage: page,
+        statusCounts: { all: 0, active: 0, success: 0, failed: 0 },
+      };
+    }
+
+    const q = debouncedSearchQuery.trim().toLowerCase();
+    const searchMatched = q
+      ? unifiedTasks.filter((item) =>
+          [
+            item.email,
+            item.account,
+            item.status,
+            item.status_text,
+            item.error_code,
+            item.task_id,
+            item.source_masked_key,
+          ]
+            .filter(Boolean)
+            .some((v) => String(v).toLowerCase().includes(q))
+        )
+      : unifiedTasks;
+
+    let activeCount = 0;
+    let successCount = 0;
+    let failedCount = 0;
+    for (const item of searchMatched) {
+      if (isActiveStatus(item.status)) activeCount += 1;
+      else if (isSuccessStatus(item.status)) successCount += 1;
+      else if (isFailureStatus(item.status) || item.status === 'cancelled') {
+        failedCount += 1;
+      }
+    }
+
+    const filtered = filterTasksByStatus(searchMatched, statusFilter);
+    const computedTotalPages = Math.max(
+      1,
+      Math.ceil(filtered.length / UNIFIED_PAGE_SIZE)
+    );
+    const safePage = Math.min(page, computedTotalPages);
+    const start = (safePage - 1) * UNIFIED_PAGE_SIZE;
+
+    return {
+      pageTasks: filtered.slice(start, start + UNIFIED_PAGE_SIZE),
+      totalFiltered: filtered.length,
+      totalPages: computedTotalPages,
+      safePage,
+      statusCounts: {
+        all: searchMatched.length,
+        active: activeCount,
+        success: successCount,
+        failed: failedCount,
+      },
+    };
+  }, [
+    isAllCardsMode,
+    tasks,
+    totalTaskCount,
+    totalPages,
+    page,
+    debouncedSearchQuery,
+    unifiedTasks,
+    statusFilter,
+  ]);
+
+  const handleSelectCard = React.useCallback(
+    (next: CardSelection) => {
+      selectCard(next);
+      setPage(1);
+      setStatusFilter('all');
+    },
+    [selectCard]
+  );
+
   const handleRefreshQuota = React.useCallback(async () => {
-    if (!activeCardKey || refreshing) return;
+    if (refreshing || savedCards.length === 0) return;
     setRefreshing(true);
     try {
-      const [verifyRes, dashRes] = await Promise.allSettled([
-        api.verifyCard(activeCardKey),
-        loadDashboardData(
-          activeCardKey,
-          pageRef.current,
-          searchQueryRef.current,
-          { silent: true, includeQueueActivity: true }
-        ),
-      ]);
+      if (isAllCardsMode) {
+        const cardsSnapshot = savedCardsRef.current;
+        const [, dashRes] = await Promise.allSettled([
+          runWithConcurrency(cardsSnapshot, 4, async (entry) => {
+            try {
+              const info = await api.verifyCard(entry.cardKey);
+              updateCardInfo(info, entry.cardKey);
+            } catch {
+              // keep existing card info on transient error
+            }
+          }),
+          loadUnifiedTasks(cardsSnapshot, { silent: true }),
+        ]);
+        if (dashRes.status === 'rejected') {
+          throw dashRes.reason;
+        }
+        pushToast(t('refresh'), 'info');
+      } else if (activeCardKey) {
+        const [verifyRes, dashRes] = await Promise.allSettled([
+          api.verifyCard(activeCardKey),
+          loadDashboardData(
+            activeCardKey,
+            pageRef.current,
+            searchQueryRef.current,
+            { silent: true, includeQueueActivity: true }
+          ),
+        ]);
 
-      if (verifyRes.status === 'fulfilled') {
-        updateCardInfo(verifyRes.value);
+        if (verifyRes.status === 'fulfilled') {
+          updateCardInfo(verifyRes.value, activeCardKey);
+        }
+        if (dashRes.status === 'rejected') {
+          throw dashRes.reason;
+        }
+        pushToast(t('refresh'), 'info');
       }
-      if (dashRes.status === 'rejected') {
-        throw dashRes.reason;
-      }
-      pushToast(t('refresh'), 'info');
     } catch (err) {
       pushToast(
         err instanceof ApiError
@@ -379,34 +793,51 @@ export function HomePage({ settings }: HomePageProps) {
     }
   }, [
     activeCardKey,
+    isAllCardsMode,
     lang,
     loadDashboardData,
+    loadUnifiedTasks,
     pushToast,
     refreshing,
+    savedCards.length,
     t,
     updateCardInfo,
   ]);
 
   const handleCancelAccount = React.useCallback(
-    async (accountId: string) => {
-      if (!activeCardKey || !accountId) return;
+    async (
+      accountId: string,
+      overrideCardKey?: string,
+      overrideProvider?: CdkProvider
+    ) => {
+      const targetCardKey = overrideCardKey || activeCardKey;
+      if (!targetCardKey || !accountId) return;
+      const targetProvider =
+        overrideProvider || detectCdkProvider(targetCardKey);
       try {
         const res = await api.cancelAccount(
-          activeCardKey,
+          targetCardKey,
           accountId,
-          activeProvider
+          targetProvider
         );
-        const refreshed = await api.verifyCard(activeCardKey);
-        updateCardInfo(refreshed);
-        await loadDashboardData(
-          activeCardKey,
-          pageRef.current,
-          searchQueryRef.current,
-          {
+        const refreshed = await api.verifyCard(targetCardKey);
+        updateCardInfo(refreshed, targetCardKey);
+        if (isAllCardsMode) {
+          await loadUnifiedTasks(savedCardsRef.current, {
             silent: true,
-            includeQueueActivity: true,
-          }
-        );
+            onlyCardKeys: [targetCardKey],
+          });
+        } else {
+          await loadDashboardData(
+            targetCardKey,
+            pageRef.current,
+            searchQueryRef.current,
+            {
+              silent: true,
+              includeQueueActivity: true,
+            }
+          );
+        }
         pushToast(
           localizeUpstreamMessage(res.message, lang) ||
             t('cancelled_task_toast'),
@@ -423,18 +854,48 @@ export function HomePage({ settings }: HomePageProps) {
         );
       }
     },
-    [activeCardKey, activeProvider, lang, loadDashboardData, pushToast, t, updateCardInfo]
+    [
+      activeCardKey,
+      isAllCardsMode,
+      lang,
+      loadDashboardData,
+      loadUnifiedTasks,
+      pushToast,
+      t,
+      updateCardInfo,
+    ]
   );
 
   const handleExportAll = React.useCallback(async () => {
-    if (!activeCardKey) return;
     try {
-      const res = await api.exportByCard(
-        activeCardKey,
-        searchQueryRef.current,
-        activeProvider
-      );
-      const items = res.accounts || [];
+      let items: Array<{ email?: string; result_link?: string }> = [];
+      if (isAllCardsMode) {
+        const results = await runWithConcurrency(
+          savedCardsRef.current,
+          4,
+          async (entry) => {
+            try {
+              const res = await api.exportByCard(
+                entry.cardKey,
+                searchQueryRef.current,
+                entry.provider
+              );
+              return res.accounts || [];
+            } catch {
+              return [];
+            }
+          }
+        );
+        items = results.flat();
+      } else if (activeCardKey) {
+        const res = await api.exportByCard(
+          activeCardKey,
+          searchQueryRef.current,
+          activeProvider
+        );
+        items = res.accounts || [];
+      }
+
       if (items.length === 0) {
         pushToast(t('no_tasks'), 'info');
         return;
@@ -460,7 +921,7 @@ export function HomePage({ settings }: HomePageProps) {
         'error'
       );
     }
-  }, [activeCardKey, activeProvider, lang, pushToast, t]);
+  }, [activeCardKey, activeProvider, isAllCardsMode, lang, pushToast, t]);
 
   const handleCopy = React.useCallback(
     async (value: string) => {
@@ -475,16 +936,29 @@ export function HomePage({ settings }: HomePageProps) {
     setPage(1);
   }, []);
 
-  const handleToggleExpand = React.useCallback((taskId: string) => {
+  const handleStatusFilterChange = React.useCallback(
+    (next: TaskStatusFilter) => {
+      setStatusFilter(next);
+      setPage(1);
+    },
+    []
+  );
+
+  const handleToggleExpand = React.useCallback((taskKey: string) => {
     setExpandedTaskIds((prev) => ({
       ...prev,
-      [taskId]: !prev[taskId],
+      [taskKey]: !prev[taskKey],
     }));
   }, []);
 
   const handleOpenBatchCheck = React.useCallback(() => {
     setBatchCheckMounted(true);
     setBatchCheckOpen(true);
+  }, []);
+
+  const handleOpenAddCards = React.useCallback(() => {
+    setAddCardsMounted(true);
+    setAddCardsOpen(true);
   }, []);
 
   const handleOpenRecharge = React.useCallback(() => {
@@ -502,7 +976,7 @@ export function HomePage({ settings }: HomePageProps) {
     setPendingCancelTask(task);
   }, []);
 
-  if (!activeCardKey || !cardInfo) {
+  if (savedCards.length === 0) {
     return (
       <>
         <CdkHeroEntry
@@ -526,14 +1000,20 @@ export function HomePage({ settings }: HomePageProps) {
   }
 
   const isDashboardLoading = refreshing || tasksLoading;
-  const g3mMaintenance: G3mMaintenanceState | null = isG3m
-    ? queueActivity?.maintenance || cardInfo.maintenance || null
+  const g3mMaintenance: G3mMaintenanceState | null = effectiveCreateIsG3m
+    ? (!isAllCardsMode ? queueActivity?.maintenance : null) ||
+      effectiveCreateCard?.cardInfo.maintenance ||
+      null
     : null;
-  const remainingQuotaNumber = Number(cardInfo.remaining_quota || 0);
+  const remainingQuotaNumber = Number(cardInfo?.remaining_quota || 0);
+  const sidebarTaskCount = isAllCardsMode
+    ? unifiedTasks.length
+    : totalTaskCount;
+  const isMultiCard = savedCards.length > 1;
 
   return (
     <main className="mx-auto w-full max-w-7xl px-3 py-5 sm:px-6 sm:py-6">
-      {isG3m && g3mMaintenance?.enabled && (
+      {effectiveCreateIsG3m && g3mMaintenance?.enabled && (
         <Alert variant="destructive" className="mb-4 text-xs font-semibold">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-300" />
           <div>
@@ -557,13 +1037,20 @@ export function HomePage({ settings }: HomePageProps) {
           }
         >
           <CardSidebar
+            savedCards={savedCards}
+            selection={selection}
+            isAllCardsMode={isAllCardsMode}
             cardInfo={cardInfo}
             isG3m={isG3m}
             refreshing={refreshing}
             isDashboardLoading={isDashboardLoading}
-            totalTaskCount={totalTaskCount}
+            totalTaskCount={sidebarTaskCount}
+            activeCountByCard={activeCountByCard}
             activeTab={activeTab}
             onSelectTab={setActiveTab}
+            onSelectCard={handleSelectCard}
+            onRemoveCard={removeCard}
+            onOpenAddCards={handleOpenAddCards}
             onOpenChangeCard={handleOpenChangeCard}
             onOpenRecharge={handleOpenRecharge}
             onOpenBatchCheck={handleOpenBatchCheck}
@@ -576,25 +1063,37 @@ export function HomePage({ settings }: HomePageProps) {
             {activeTab === 'tasks' ? (
               <TasksWorkspace
                 provider={activeProvider}
-                tasks={tasks}
-                totalTaskCount={totalTaskCount}
+                isAllCardsMode={isAllCardsMode}
+                tasks={unifiedView.pageTasks}
+                totalTaskCount={unifiedView.totalFiltered}
                 isDashboardLoading={isDashboardLoading}
                 searchQuery={searchInput}
                 onSearchChange={handleSearchChange}
-                page={page}
-                totalPages={totalPages}
+                statusFilter={statusFilter}
+                onStatusFilterChange={handleStatusFilterChange}
+                statusCounts={unifiedView.statusCounts}
+                page={unifiedView.safePage}
+                totalPages={unifiedView.totalPages}
                 onPageChange={setPage}
                 queueActivity={queueActivity}
                 expandedTaskIds={expandedTaskIds}
                 onToggleExpand={handleToggleExpand}
+                onSelectSourceCard={handleSelectCard}
                 onExportAll={handleExportAll}
                 onCopyLink={handleCopy}
                 onRequestCancel={handleRequestCancel}
               />
             ) : (
               <CreateTaskWorkspace
-                isG3m={isG3m}
+                isG3m={effectiveCreateIsG3m}
                 g3mMaintenance={g3mMaintenance}
+                targetCards={isAllCardsMode ? savedCards : undefined}
+                selectedTargetCardKey={
+                  isAllCardsMode ? effectiveCreateCardKey || undefined : undefined
+                }
+                onSelectTargetCardKey={
+                  isAllCardsMode ? setCreateTargetCardKey : undefined
+                }
                 settings={settings}
                 plans={form.plans}
                 selectedPlanId={form.selectedPlanId}
@@ -620,7 +1119,7 @@ export function HomePage({ settings }: HomePageProps) {
         </section>
       </div>
 
-      {rechargeMounted && (
+      {rechargeMounted && activeCardKey && (
         <React.Suspense fallback={null}>
           <RechargeModal
             open={rechargeOpen}
@@ -649,7 +1148,7 @@ export function HomePage({ settings }: HomePageProps) {
                 const nextKey = res.new_card_key || activeCardKey;
                 const refreshed = await api.verifyCard(nextKey);
                 if (res.new_card_key) {
-                  switchActiveKey(res.new_card_key, refreshed);
+                  switchActiveKey(res.new_card_key, refreshed, activeCardKey);
                   setPage(1);
                   loadDashboardData(
                     res.new_card_key,
@@ -661,7 +1160,7 @@ export function HomePage({ settings }: HomePageProps) {
                     }
                   ).catch(() => {});
                 } else {
-                  updateCardInfo(refreshed);
+                  updateCardInfo(refreshed, activeCardKey);
                 }
                 pushToast(
                   res.new_card_key
@@ -693,7 +1192,7 @@ export function HomePage({ settings }: HomePageProps) {
               try {
                 const res = await api.replaceG3mCard(activeCardKey);
                 const refreshed = await api.verifyCard(res.new_card_key);
-                switchActiveKey(res.new_card_key, refreshed);
+                switchActiveKey(res.new_card_key, refreshed, activeCardKey);
                 setPage(1);
                 loadDashboardData(res.new_card_key, 1, searchQueryRef.current, {
                   silent: true,
@@ -725,7 +1224,7 @@ export function HomePage({ settings }: HomePageProps) {
                 const firstKey = res.keys[0]?.cdk;
                 if (firstKey) {
                   const refreshed = await api.verifyCard(firstKey);
-                  switchActiveKey(firstKey, refreshed);
+                  switchActiveKey(firstKey, refreshed, activeCardKey);
                   setPage(1);
                   loadDashboardData(firstKey, 1, searchQueryRef.current, {
                     silent: true,
@@ -749,6 +1248,16 @@ export function HomePage({ settings }: HomePageProps) {
                 throw err;
               }
             }}
+          />
+        </React.Suspense>
+      )}
+
+      {addCardsMounted && (
+        <React.Suspense fallback={null}>
+          <AddCardsModal
+            open={addCardsOpen}
+            onOpenChange={setAddCardsOpen}
+            onAddCards={addCards}
           />
         </React.Suspense>
       )}
@@ -787,7 +1296,11 @@ export function HomePage({ settings }: HomePageProps) {
               const id = String(
                 pendingCancelTask.account_id || pendingCancelTask.task_id
               );
-              await handleCancelAccount(id);
+              await handleCancelAccount(
+                id,
+                pendingCancelTask.source_card_key,
+                pendingCancelTask.source_provider
+              );
             }}
           />
         </React.Suspense>
@@ -798,14 +1311,30 @@ export function HomePage({ settings }: HomePageProps) {
           <ConfirmModal
             open={changeCardConfirmOpen}
             onOpenChange={setChangeCardConfirmOpen}
-            title={t('change_card_confirm_title')}
-            description={t('change_card_confirm_desc', {
-              card: cardInfo.masked_key,
-            })}
-            warningText={t('change_card_confirm_warning')}
-            confirmLabel={t('change_card_confirm_btn')}
+            title={
+              isMultiCard
+                ? t('clear_all_confirm_title')
+                : t('change_card_confirm_title')
+            }
+            description={
+              isMultiCard
+                ? t('clear_all_confirm_desc', { count: savedCards.length })
+                : t('change_card_confirm_desc', {
+                    card: cardInfo?.masked_key || '',
+                  })
+            }
+            warningText={
+              isMultiCard
+                ? t('clear_all_confirm_warning')
+                : t('change_card_confirm_warning')
+            }
+            confirmLabel={
+              isMultiCard
+                ? t('clear_all_confirm_btn')
+                : t('change_card_confirm_btn')
+            }
             cancelLabel={t('keep_btn')}
-            confirmVariant="yellow"
+            confirmVariant={isMultiCard ? 'destructive' : 'yellow'}
             closeOnConfirm={false}
             onConfirm={(triggerEl) => {
               runPageSweep({

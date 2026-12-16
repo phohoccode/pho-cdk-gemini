@@ -4,6 +4,17 @@ export type VerificationMethod = 'authenticator' | 'backup_code';
 
 export type WorkspaceTab = 'tasks' | 'create';
 
+export type TaskStatusFilter = 'all' | 'active' | 'success' | 'failed';
+
+export type CardSelection = 'all' | string;
+
+export interface SavedCardEntry {
+  cardKey: string;
+  provider: CdkProvider;
+  cardInfo: CardInfo;
+  addedAt: number;
+}
+
 export interface G3mQueueSnapshot {
   queued: number;
   subscribing: number;
@@ -85,6 +96,9 @@ export interface TaskItem {
   refunded_units?: number;
   created_at?: string;
   updated_at?: string;
+  source_card_key?: string;
+  source_masked_key?: string;
+  source_provider?: CdkProvider;
 }
 
 export interface SubmitAccountPayload {

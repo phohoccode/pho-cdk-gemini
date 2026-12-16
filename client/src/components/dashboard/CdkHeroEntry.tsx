@@ -3,10 +3,11 @@ import { ArrowRight, KeyRound, ListChecks } from 'lucide-react';
 import { GlassActionButton } from '@/components/liquid-glass/glass-action-button';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { GlassFieldInput } from '@/components/ui/Input';
+import { Textarea } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { PasteButton } from '@/components/ui/PasteButton';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { parseCardKeysInput } from '@/lib/taskUtils';
 import {
   LIQUID_SWEEP_TUNE,
   LIQUID_WAVE_COLORS,
@@ -33,6 +34,12 @@ export function CdkHeroEntry({
   const cdkFieldWrapRef = React.useRef<HTMLDivElement | null>(null);
   const pendingCommitRef = React.useRef<(() => void) | null>(null);
   useWarmSweep('verifyCdkActionBtn', 'center');
+
+  const parsedKeys = React.useMemo(
+    () => parseCardKeysInput(cdkInput),
+    [cdkInput]
+  );
+  const isMultiKeyInput = parsedKeys.length > 1;
 
   const heroSteps = [
     {
@@ -130,34 +137,45 @@ export function CdkHeroEntry({
               className="flex flex-1 flex-col justify-center space-y-4 p-5 sm:p-6"
             >
               <div className="space-y-2" ref={cdkFieldWrapRef}>
-                <label
-                  htmlFor="cdkInput"
-                  className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-white/65"
-                >
-                  {t('card_key')}
-                </label>
-                <GlassFieldInput
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="cdkInput"
+                    className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-white/65"
+                  >
+                    {t('card_key')}
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    {isMultiKeyInput && (
+                      <Badge variant="cyan" className="font-mono text-[10px]">
+                        {t('multi_cards_detected', { count: parsedKeys.length })}
+                      </Badge>
+                    )}
+                    <PasteButton
+                      size="sm"
+                      onPaste={(text) => {
+                        onCdkInputChange(text.trim());
+                        cdkFieldWrapRef.current
+                          ?.querySelector('textarea')
+                          ?.focus();
+                      }}
+                    />
+                  </div>
+                </div>
+                <Textarea
                   id="cdkInput"
-                  size="lg"
+                  rows={isMultiKeyInput ? 4 : 2}
                   value={cdkInput}
-                  onValueChange={(next) => onCdkInputChange(next)}
-                  placeholder={t('cdk_placeholder')}
-                  inputClassName="font-mono text-sm"
+                  onChange={(e) => onCdkInputChange(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !isMultiKeyInput) {
+                      e.preventDefault();
+                      document.getElementById('verifyCdkActionBtn')?.click();
+                    }
+                  }}
+                  placeholder={t('cdk_placeholder_multi')}
+                  className="font-mono text-xs sm:text-sm"
                   autoComplete="off"
                   spellCheck={false}
-                  end={
-                    !cdkInput.trim() ? (
-                      <PasteButton
-                        size="sm"
-                        onPaste={(text) => {
-                          onCdkInputChange(text.trim());
-                          cdkFieldWrapRef.current
-                            ?.querySelector('input')
-                            ?.focus();
-                        }}
-                      />
-                    ) : undefined
-                  }
                 />
               </div>
 
@@ -165,11 +183,19 @@ export function CdkHeroEntry({
                 id="verifyCdkActionBtn"
                 material="tinted"
                 size="lg"
-                aria-label={t('verify_card')}
-                disabled={verifying || !cdkInput.trim()}
+                aria-label={
+                  isMultiKeyInput
+                    ? t('verify_cards_multi', { count: parsedKeys.length })
+                    : t('verify_card')
+                }
+                disabled={verifying || parsedKeys.length === 0}
                 pendingLabel={t('verifying')}
                 successLabel={t('verified_card_label')}
-                errorLabel={t('verify_card')}
+                errorLabel={
+                  isMultiKeyInput
+                    ? t('verify_cards_multi', { count: parsedKeys.length })
+                    : t('verify_card')
+                }
                 onAction={handleAction}
                 icon={<ArrowRight className="h-4 w-4" />}
                 sweep={{
@@ -180,7 +206,9 @@ export function CdkHeroEntry({
                 }}
                 className="w-full justify-between bg-[#0088ff] text-white transition-colors duration-300 disabled:!opacity-70 data-[state=success]:bg-emerald-500 data-[state=success]:text-white"
               >
-                {t('verify_card')}
+                {isMultiKeyInput
+                  ? t('verify_cards_multi', { count: parsedKeys.length })
+                  : t('verify_card')}
               </GlassActionButton>
 
               {onOpenBatchCheck && (

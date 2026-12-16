@@ -28,6 +28,7 @@ import {
 export type {
   AccountRow,
   CardInfo,
+  CardSelection,
   CdkProvider,
   G3mBatchCheckResponse,
   G3mBatchCheckResultItem,
@@ -39,11 +40,13 @@ export type {
   G3mSplitResponse,
   QueueActivityCell,
   QueueActivityData,
+  SavedCardEntry,
   ServicePlan,
   ServiceSettings,
   SubmitAccountPayload,
   TaskItem,
   TaskProgressStep,
+  TaskStatusFilter,
   VerificationMethod,
   WorkspaceTab,
 } from '../types/cdk.ts';

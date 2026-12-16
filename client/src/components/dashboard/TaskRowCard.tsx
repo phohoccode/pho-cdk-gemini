@@ -22,6 +22,7 @@ import {
   formatQuotaFromUnits,
   formatTaskTime,
   getStatusBadgeVariant,
+  getTaskUniqueKey,
   isFailureStatus,
   isTerminalStatus,
   summarizeTimeline,
@@ -31,7 +32,9 @@ import { cn } from '@/lib/utils';
 interface TaskRowCardProps {
   task: TaskItem;
   isExpanded: boolean;
-  onToggleExpand: (taskId: string) => void;
+  showCardBadge?: boolean;
+  onSelectSourceCard?: (cardKey: string) => void;
+  onToggleExpand: (taskKey: string) => void;
   onCopyLink: (url: string) => void;
   onRequestCancel: (task: TaskItem) => void;
 }
@@ -39,11 +42,14 @@ interface TaskRowCardProps {
 export const TaskRowCard = React.memo(function TaskRowCard({
   task,
   isExpanded,
+  showCardBadge = false,
+  onSelectSourceCard,
   onToggleExpand,
   onCopyLink,
   onRequestCancel,
 }: TaskRowCardProps) {
   const { lang, t } = useLanguage();
+  const taskKey = getTaskUniqueKey(task);
 
   const displayEmail = task.email || task.account || task.task_id;
   const steps = Array.isArray(task.progress_steps) ? task.progress_steps : [];
@@ -129,6 +135,26 @@ export const TaskRowCard = React.memo(function TaskRowCard({
                     : ''
                 }`}
             </Badge>
+            {showCardBadge && task.source_masked_key && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (task.source_card_key && onSelectSourceCard) {
+                    onSelectSourceCard(task.source_card_key);
+                  }
+                }}
+                className={cn(
+                  'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold transition-colors',
+                  task.source_provider === 'g3m'
+                    ? 'border-sky-500/25 bg-sky-500/10 text-sky-800 hover:bg-sky-500/20 dark:border-sky-400/25 dark:bg-sky-400/12 dark:text-sky-200 dark:hover:bg-sky-400/22'
+                    : 'border-amber-500/25 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:border-amber-400/25 dark:bg-amber-400/12 dark:text-amber-200 dark:hover:bg-amber-400/22'
+                )}
+              >
+                <span>{task.source_provider === 'g3m' ? 'G3M' : 'P3M'}</span>
+                <span className="opacity-50">·</span>
+                <span>{task.source_masked_key}</span>
+              </button>
+            )}
           </div>
           {metaParts.length > 0 && (
             <p className="font-mono text-[11px] font-medium text-slate-500 dark:text-white/55">
@@ -216,7 +242,7 @@ export const TaskRowCard = React.memo(function TaskRowCard({
               </span>
               <button
                 type="button"
-                onClick={() => onToggleExpand(task.task_id)}
+                onClick={() => onToggleExpand(taskKey)}
                 className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-slate-900/12 bg-slate-900/[0.05] px-2.5 py-0.5 text-[10px] font-bold text-slate-700 transition-colors hover:bg-slate-900/[0.1] dark:border-white/15 dark:bg-white/[0.07] dark:text-white/85 dark:hover:bg-white/[0.14]"
               >
                 <span>{lang === 'vi' ? 'Chi tiết' : 'Steps'}</span>

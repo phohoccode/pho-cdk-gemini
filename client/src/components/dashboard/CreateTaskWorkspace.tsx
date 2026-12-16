@@ -18,6 +18,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import type {
   AccountRow,
   G3mMaintenanceState,
+  SavedCardEntry,
   ServicePlan,
   ServiceSettings,
   VerificationMethod,
@@ -34,6 +35,9 @@ import { cn } from '@/lib/utils';
 interface CreateTaskWorkspaceProps {
   isG3m: boolean;
   g3mMaintenance?: G3mMaintenanceState | null;
+  targetCards?: SavedCardEntry[];
+  selectedTargetCardKey?: string;
+  onSelectTargetCardKey?: (cardKey: string) => void;
   settings: ServiceSettings;
   plans: ServicePlan[];
   selectedPlanId: string;
@@ -58,6 +62,9 @@ interface CreateTaskWorkspaceProps {
 export function CreateTaskWorkspace({
   isG3m,
   g3mMaintenance,
+  targetCards,
+  selectedTargetCardKey,
+  onSelectTargetCardKey,
   settings,
   plans,
   selectedPlanId,
@@ -129,6 +136,32 @@ export function CreateTaskWorkspace({
         <div className="divide-y divide-slate-900/10 dark:divide-white/10">
           <div className="grid grid-cols-1 divide-y divide-slate-900/10 lg:grid-cols-12 lg:items-stretch lg:divide-x lg:divide-y-0 dark:divide-white/10">
             <div className="space-y-4 p-4 sm:p-5 lg:col-span-5">
+              {targetCards &&
+                targetCards.length > 1 &&
+                selectedTargetCardKey &&
+                onSelectTargetCardKey && (
+                  <GlassSelect
+                    label={
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-white/65">
+                        {t('target_card_label')}
+                      </span>
+                    }
+                    value={selectedTargetCardKey}
+                    onValueChange={(next) => {
+                      if (next) onSelectTargetCardKey(next);
+                    }}
+                    className="!w-full"
+                    options={targetCards.map((entry) => ({
+                      value: entry.cardKey,
+                      label: t('target_card_option', {
+                        provider: entry.provider === 'g3m' ? 'G3M' : 'P3M',
+                        card: entry.cardInfo.masked_key,
+                        remaining: entry.cardInfo.remaining_quota,
+                        total: entry.cardInfo.total_quota,
+                      }),
+                    }))}
+                  />
+                )}
               {isG3m ? (
                 <>
                   <div className="rounded-2xl border border-slate-900/10 bg-slate-900/[0.03] p-4 dark:border-white/12 dark:bg-white/[0.04]">
