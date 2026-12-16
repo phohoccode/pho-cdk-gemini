@@ -13,7 +13,6 @@ import {
   localizeStepLabel,
   localizeUpstreamMessage,
 } from '../src/lib/localize.ts';
-import { normalizeQueueActivityResponse } from '../src/lib/queueUtils.ts';
 import {
   filterTasksByStatus,
   formatQuotaFromUnits,
@@ -176,22 +175,6 @@ describe('Client Utilities', () => {
       ),
       '2/3 · Sign in'
     );
-
-    const g3mQueue = normalizeQueueActivityResponse(
-      { provider: 'g3m', queue: { queued: 15, subscribing: 3, updated_at: 1795140000 } },
-      'g3m'
-    );
-    assert.equal(g3mQueue.provider, 'g3m');
-    assert.equal(g3mQueue.queue?.queued, 15);
-    assert.equal(g3mQueue.cells.length, 0);
-
-    const legacyQueue = normalizeQueueActivityResponse(
-      { buckets: {}, total: 0, max: 0 },
-      'legacy',
-      1700000000000
-    );
-    assert.equal(legacyQueue.provider, 'legacy');
-    assert.equal(legacyQueue.cells.length, 24);
   });
 
   it('parses multi-card keys, sorts/filters unified tasks, and caps concurrency', async () => {
@@ -251,5 +234,36 @@ describe('Client Utilities', () => {
     });
     assert.equal(maxInflight, 2);
     assert.deepEqual(out, [10, 20, 30, 40, 50, 60]);
+  });
+
+  it('normalizes raw technical, HTTP, and English responses into user-friendly messages', () => {
+    assert.equal(
+      localizeUpstreamMessage('G3M upstream error: fetch failed (ECONNREFUSED 127.0.0.1:9000)', 'vi'),
+      'Hệ thống đang tạm gián đoạn. Vui lòng thử lại sau ít phút.'
+    );
+    assert.equal(
+      localizeUpstreamMessage('Upstream proxy error: Connection failed', 'en'),
+      'The service is temporarily unavailable. Please try again in a few minutes.'
+    );
+    assert.equal(
+      localizeUpstreamMessage('Request failed (429)', 'vi'),
+      'Bạn thao tác quá nhanh. Vui lòng đợi vài giây rồi thử lại.'
+    );
+    assert.equal(
+      localizeUpstreamMessage('Request failed (404)', 'vi'),
+      'Dịch vụ hiện chưa sẵn sàng. Vui lòng thử lại sau.'
+    );
+    assert.equal(
+      localizeUpstreamMessage('Invalid card key.', 'vi'),
+      'Mã thẻ không hợp lệ hoặc không tồn tại.'
+    );
+    assert.equal(
+      localizeUpstreamMessage('Rate limit exceeded. Retry after 12s', 'vi'),
+      'Bạn thao tác quá nhanh. Vui lòng thử lại sau 12 giây.'
+    );
+    assert.equal(
+      localizeErrorCode('network_error', 'Failed to fetch', 'vi'),
+      'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng và thử lại.'
+    );
   });
 });

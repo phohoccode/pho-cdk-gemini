@@ -88,9 +88,9 @@ export function AddCardsModal({
               <Badge variant="neutral" className="font-mono text-[11px]">
                 {t('multi_cards_detected', { count: parsedKeys.length })}
               </Badge>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <PasteButton
-                  size="sm"
+                  size="md"
                   onPaste={(pasted) =>
                     setText((prev) =>
                       prev.trim()
@@ -102,10 +102,10 @@ export function AddCardsModal({
                 <Button
                   type="submit"
                   variant="lime"
-                  size="sm"
+                  size="default"
                   disabled={loading || parsedKeys.length === 0}
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-4 w-4" />
                   <span>
                     {loading ? t('adding_cards') : t('add_cards_submit')}
                   </span>

@@ -450,6 +450,7 @@ export function useCardSession({
       if (nextCards.length === 0) {
         setSavedCards([]);
         setSelection('all');
+        setCdkInput('');
         persistWorkspace([], 'all');
         onCardCleared();
         return;
@@ -479,6 +480,7 @@ export function useCardSession({
   const changeCard = React.useCallback(() => {
     setSavedCards([]);
     setSelection('all');
+    setCdkInput('');
     persistWorkspace([], 'all');
     onCardCleared();
   }, [onCardCleared]);
@@ -504,31 +506,6 @@ export function useCardSession({
     [activeCardKey]
   );
 
-  const switchActiveKey = React.useCallback(
-    (nextKey: string, info: CardInfo, oldKey?: string) => {
-      const replaceKey = oldKey || activeCardKey;
-      setSavedCards((prev) => {
-        const next = prev.map((entry) =>
-          entry.cardKey === replaceKey
-            ? {
-                cardKey: nextKey,
-                provider: info.provider || detectCdkProvider(nextKey),
-                cardInfo: info,
-                addedAt: entry.addedAt,
-              }
-            : entry
-        );
-        const nextSelection: CardSelection =
-          selectionRef.current === replaceKey ? nextKey : selectionRef.current;
-        setSelection(nextSelection);
-        persistWorkspace(next, nextSelection);
-        return next;
-      });
-      setCdkInput(nextKey);
-    },
-    [activeCardKey]
-  );
-
   return {
     cdkInput,
     setCdkInput,
@@ -548,6 +525,5 @@ export function useCardSession({
     removeCard,
     changeCard,
     updateCardInfo,
-    switchActiveKey,
   };
 }

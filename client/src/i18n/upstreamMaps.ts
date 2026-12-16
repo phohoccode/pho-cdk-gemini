@@ -233,8 +233,8 @@ export const ERROR_CODE_LABELS: Record<string, LocalizedPair> = {
     en: 'Blocked by Google payment risk check.',
   },
   system_channel_error: {
-    vi: 'Lỗi kênh xử lý từ hệ thống nguồn; lượt đã được hoàn lại, vui lòng thử lại sau.',
-    en: 'Upstream system channel error; quota has been refunded.',
+    vi: 'Hệ thống đang quá tải, lượt đã được hoàn lại. Vui lòng thử lại sau.',
+    en: 'The service is temporarily busy; your quota has been refunded. Please try again later.',
   },
   captcha_blocked: {
     vi: 'Google yêu cầu xác minh CAPTCHA / chống bot.',
@@ -250,39 +250,59 @@ export const ERROR_CODE_LABELS: Record<string, LocalizedPair> = {
   },
   login_notification_denied: {
     vi: 'Thông báo xác nhận đăng nhập bị từ chối hoặc hết hạn.',
-    en: 'Login notification prompt was denied.',
+    en: 'Login notification prompt was denied or expired.',
   },
   backup_code_not_enabled: {
     vi: 'Tài khoản chưa bật mã dự phòng (Backup codes).',
     en: 'Backup codes are not enabled on this account.',
   },
   name_field_not_found: {
-    vi: 'Không tìm thấy trường nhập tên trong quá trình đăng ký.',
-    en: 'Name field was not found during activation.',
+    vi: 'Tài khoản chưa điền đầy đủ thông tin họ tên Google.',
+    en: 'Google account is missing required name information.',
   },
   network_error: {
-    vi: 'Lỗi kết nối mạng từ thiết bị xử lý.',
-    en: 'Upstream network error occurred.',
+    vi: 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng và thử lại.',
+    en: 'Unable to connect to the server. Please check your connection and try again.',
   },
   unknown_error: {
-    vi: 'Lỗi không xác định khi xử lý tài khoản.',
-    en: 'An unknown error occurred while processing the account.',
+    vi: 'Đã xảy ra lỗi khi xử lý tài khoản. Vui lòng thử lại sau.',
+    en: 'An error occurred while processing this account. Please try again later.',
   },
   rate_limited: {
-    vi: 'Vượt quá giới hạn tốc độ gửi yêu cầu. Vui lòng đợi một chút rồi thử lại.',
-    en: 'Rate limit exceeded. Please retry later.',
+    vi: 'Bạn thao tác quá nhanh. Vui lòng đợi vài giây rồi thử lại.',
+    en: 'Too many requests. Please wait a few seconds and try again.',
   },
   upstream_unavailable: {
-    vi: 'Hệ thống nguồn tạm thời không khả dụng.',
-    en: 'Upstream provider is temporarily unavailable.',
+    vi: 'Hệ thống đang tạm gián đoạn. Vui lòng thử lại sau ít phút.',
+    en: 'The service is temporarily unavailable. Please try again in a few minutes.',
+  },
+  upstream_error: {
+    vi: 'Hệ thống xử lý gặp sự cố tạm thời. Vui lòng thử lại sau.',
+    en: 'A temporary service error occurred. Please try again later.',
+  },
+  server_error: {
+    vi: 'Máy chủ đang gặp sự cố tạm thời. Vui lòng thử lại sau.',
+    en: 'The server encountered a temporary error. Please try again later.',
+  },
+  service_unavailable: {
+    vi: 'Dịch vụ hiện chưa sẵn sàng. Vui lòng thử lại sau.',
+    en: 'Service is currently unavailable. Please try again later.',
+  },
+  invalid_request: {
+    vi: 'Thông tin gửi lên chưa hợp lệ. Vui lòng kiểm tra lại.',
+    en: 'Invalid request data. Please check your input and try again.',
+  },
+  not_found: {
+    vi: 'Không tìm thấy dữ liệu yêu cầu.',
+    en: 'The requested item was not found.',
   },
   submission_outcome_unknown: {
-    vi: 'Không rõ trạng thái gửi lên hệ thống nguồn (timeout). Vui lòng kiểm tra lại tiến trình trước khi gửi lại.',
-    en: 'Submission outcome unknown due to timeout. Please check tasks before retrying.',
+    vi: 'Kết nối bị gián đoạn khi gửi. Hãy kiểm tra danh sách tiến trình trước khi gửi lại.',
+    en: 'Connection timed out while submitting. Please check your task list before retrying.',
   },
   provider_status_unconfirmed: {
-    vi: 'Chưa thể làm mới trạng thái mới nhất từ hệ thống nguồn.',
-    en: 'Provider status is temporarily unconfirmed.',
+    vi: 'Chưa thể cập nhật trạng thái mới nhất. Vui lòng thử làm mới lại.',
+    en: 'Unable to fetch the latest status right now. Please refresh again.',
   },
   active_tasks: {
     vi: 'Không thể gộp/đổi thẻ khi vẫn còn task đang chờ hoặc đang xử lý.',
@@ -321,12 +341,12 @@ export const ERROR_CODE_LABELS: Record<string, LocalizedPair> = {
     en: 'This task cannot be cancelled.',
   },
   maintenance: {
-    vi: 'Hệ thống G3M đang bảo trì và tạm ngừng thao tác ghi.',
-    en: 'G3M service is currently under maintenance for write operations.',
+    vi: 'Hệ thống đang bảo trì và tạm ngừng nhận yêu cầu mới.',
+    en: 'The service is currently under maintenance and paused for new requests.',
   },
   invalid_cdk: {
-    vi: 'Mã CDK không hợp lệ hoặc không tồn tại.',
-    en: 'Invalid or unknown CDK.',
+    vi: 'Mã thẻ không hợp lệ hoặc không tồn tại.',
+    en: 'Invalid or unknown card key.',
   },
   invalid_email: {
     vi: 'Địa chỉ email không hợp lệ.',
@@ -341,7 +361,7 @@ export const ERROR_CODE_LABELS: Record<string, LocalizedPair> = {
     en: 'Duplicate email in request.',
   },
   cancel_not_supported: {
-    vi: 'Nguồn G3M không hỗ trợ huỷ task sau khi đã gửi.',
-    en: 'G3M tasks cannot be cancelled once submitted.',
+    vi: 'Tác vụ này không hỗ trợ huỷ sau khi đã gửi.',
+    en: 'This task cannot be cancelled once submitted.',
   },
 };

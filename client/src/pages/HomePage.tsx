@@ -11,7 +11,6 @@ import {
   type CardSelection,
   type CdkProvider,
   type G3mMaintenanceState,
-  type QueueActivityData,
   type SavedCardEntry,
   type ServiceSettings,
   type TaskItem,
@@ -33,7 +32,7 @@ import { useTaskStream } from '@/hooks/useTaskStream';
 import { useCreateTaskForm } from '@/hooks/useCreateTaskForm';
 import { CdkHeroEntry } from '@/components/dashboard/CdkHeroEntry';
 
-const UNIFIED_PAGE_SIZE = 10;
+const PAGE_SIZE = 10;
 
 const loadCardSidebar = () => import('@/components/dashboard/CardSidebar');
 const loadTasksWorkspace = () => import('@/components/dashboard/TasksWorkspace');
@@ -49,16 +48,6 @@ const TasksWorkspace = React.lazy(() =>
 const CreateTaskWorkspace = React.lazy(() =>
   loadCreateTaskWorkspace().then((m) => ({ default: m.CreateTaskWorkspace }))
 );
-const RechargeModal = React.lazy(() =>
-  import('@/components/modals/RechargeModal').then((m) => ({
-    default: m.RechargeModal,
-  }))
-);
-const BatchCheckModal = React.lazy(() =>
-  import('@/components/modals/BatchCheckModal').then((m) => ({
-    default: m.BatchCheckModal,
-  }))
-);
 const AddCardsModal = React.lazy(() =>
   import('@/components/modals/AddCardsModal').then((m) => ({
     default: m.AddCardsModal,
@@ -72,7 +61,7 @@ const ConfirmModal = React.lazy(() =>
 
 function DashboardPanelFallback() {
   return (
-    <div className="liquid-glass-card rounded-[24px] p-5 sm:p-6">
+    <div className="liquid-glass-card mobile-flat-card rounded-none p-4 sm:rounded-[24px] sm:p-6">
       <div className="space-y-4">
         <Skeleton className="h-6 w-40" />
         <Skeleton className="h-20 w-full rounded-2xl" />
@@ -113,13 +102,8 @@ export function HomePage({ settings }: HomePageProps) {
     Record<string, boolean>
   >({});
 
-  // Single-card tasks & queue state
+  // Single-card & unified tasks state
   const [tasks, setTasks] = React.useState<TaskItem[]>([]);
-  const [totalTaskCount, setTotalTaskCount] = React.useState(0);
-  const [queueActivity, setQueueActivity] =
-    React.useState<QueueActivityData | null>(null);
-
-  // Unified multi-card tasks state
   const [unifiedTasks, setUnifiedTasks] = React.useState<TaskItem[]>([]);
   const [statusFilter, setStatusFilter] = React.useState<TaskStatusFilter>('all');
   const [activeCountByCard, setActiveCountByCard] = React.useState<
@@ -131,13 +115,8 @@ export function HomePage({ settings }: HomePageProps) {
   const [searchInput, setSearchInput] = React.useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = React.useState('');
   const [page, setPage] = React.useState(1);
-  const [totalPages, setTotalPages] = React.useState(1);
 
   // Modals (lazy-mounted on first open)
-  const [rechargeOpen, setRechargeOpen] = React.useState(false);
-  const [rechargeMounted, setRechargeMounted] = React.useState(false);
-  const [batchCheckOpen, setBatchCheckOpen] = React.useState(false);
-  const [batchCheckMounted, setBatchCheckMounted] = React.useState(false);
   const [addCardsOpen, setAddCardsOpen] = React.useState(false);
   const [addCardsMounted, setAddCardsMounted] = React.useState(false);
   const [pendingCancelTask, setPendingCancelTask] =
@@ -148,16 +127,11 @@ export function HomePage({ settings }: HomePageProps) {
   const [changeCardModalMounted, setChangeCardModalMounted] =
     React.useState(false);
 
-  const pageRef = React.useRef(page);
-  const searchQueryRef = React.useRef(debouncedSearchQuery);
   const loadSeqRef = React.useRef(0);
   const dashboardAbortRef = React.useRef<AbortController | null>(null);
-  const prevLoadedCardRef = React.useRef<string | null>(null);
   const skipNextAutoLoadRef = React.useRef(false);
   const resetFormRef = React.useRef<() => void>(() => {});
   const unifiedTasksRef = React.useRef<TaskItem[]>(unifiedTasks);
-  pageRef.current = page;
-  searchQueryRef.current = debouncedSearchQuery;
   unifiedTasksRef.current = unifiedTasks;
 
   React.useEffect(() => {
@@ -168,7 +142,7 @@ export function HomePage({ settings }: HomePageProps) {
     }
     const timer = window.setTimeout(() => {
       setDebouncedSearchQuery(searchInput);
-    }, 300);
+    }, 250);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
@@ -191,8 +165,6 @@ export function HomePage({ settings }: HomePageProps) {
       if (!isRestoreFromCache) {
         setTasks([]);
         setUnifiedTasks([]);
-        setTotalTaskCount(0);
-        setQueueActivity(null);
         setSearchInput('');
         setDebouncedSearchQuery('');
         setStatusFilter('all');
@@ -211,8 +183,6 @@ export function HomePage({ settings }: HomePageProps) {
     setTasks([]);
     setUnifiedTasks([]);
     setActiveCountByCard({});
-    setTotalTaskCount(0);
-    setQueueActivity(null);
     setSearchInput('');
     setDebouncedSearchQuery('');
     setStatusFilter('all');
@@ -234,13 +204,11 @@ export function HomePage({ settings }: HomePageProps) {
     activeProvider,
     isG3m,
     selectCard,
-    verifyCard,
     prepareVerifyCard,
     addCards,
     removeCard,
     changeCard,
     updateCardInfo,
-    switchActiveKey,
   } = useCardSession({
     lang,
     t,
@@ -252,7 +220,6 @@ export function HomePage({ settings }: HomePageProps) {
   const savedCardsRef = React.useRef(savedCards);
   savedCardsRef.current = savedCards;
 
-  // Keep createTargetCardKey valid when savedCards changes
   React.useEffect(() => {
     if (savedCards.length === 0) {
       setCreateTargetCardKey('');
@@ -275,59 +242,38 @@ export function HomePage({ settings }: HomePageProps) {
     preloadDashboardChunks();
   }, [savedCards.length, cdkInput]);
 
-  const loadDashboardData = React.useCallback(
-    async (
-      cardKey: string,
-      currentPage = 1,
-      q = '',
-      options?: { silent?: boolean; includeQueueActivity?: boolean }
-    ) => {
+  const loadSingleCardTasks = React.useCallback(
+    async (cardKey: string, options?: { silent?: boolean }) => {
       const seq = ++loadSeqRef.current;
       dashboardAbortRef.current?.abort();
       const controller = new AbortController();
       dashboardAbortRef.current = controller;
 
       const silent = Boolean(options?.silent);
-      const includeQueueActivity = options?.includeQueueActivity !== false;
       if (!silent) {
         setTasksLoading(true);
       }
       try {
         const provider = detectCdkProvider(cardKey);
-        const tasksPromise = api.listTasks(
+        const tasksRes = await api.listTasks(
           cardKey,
-          currentPage,
-          q,
-          8,
+          1,
+          '',
+          50,
           provider,
           controller.signal
         );
-        const activityPromise = includeQueueActivity
-          ? api.getQueueActivity(cardKey, provider, controller.signal)
-          : Promise.resolve(null);
-
-        const [tasksRes, activityRes] = await Promise.all([
-          tasksPromise,
-          activityPromise,
-        ]);
         if (seq !== loadSeqRef.current) return;
-        setTasks(tasksRes.tasks);
-        setTotalTaskCount(tasksRes.pagination.total);
-        setPage(tasksRes.pagination.page);
-        setTotalPages(tasksRes.pagination.total_pages);
-        if (!q.trim()) {
-          const activeCount = tasksRes.tasks.filter((item) =>
-            isActiveStatus(item.status)
-          ).length;
-          setActiveCountByCard((prev) =>
-            prev[cardKey] === activeCount
-              ? prev
-              : { ...prev, [cardKey]: activeCount }
-          );
-        }
-        if (includeQueueActivity && activityRes) {
-          setQueueActivity(activityRes);
-        }
+        const sorted = sortUnifiedTasks(tasksRes.tasks);
+        setTasks(sorted);
+        const activeCount = sorted.filter((item) =>
+          isActiveStatus(item.status)
+        ).length;
+        setActiveCountByCard((prev) =>
+          prev[cardKey] === activeCount
+            ? prev
+            : { ...prev, [cardKey]: activeCount }
+        );
       } catch (err) {
         if (isAbortError(err)) return;
         throw err;
@@ -390,7 +336,11 @@ export function HomePage({ settings }: HomePageProps) {
               return { ok: true as const, cardKey: entry.cardKey, tasks: tagged };
             } catch (err) {
               if (isAbortError(err)) throw err;
-              return { ok: false as const, cardKey: entry.cardKey, tasks: [] as TaskItem[] };
+              return {
+                ok: false as const,
+                cardKey: entry.cardKey,
+                tasks: [] as TaskItem[],
+              };
             }
           }
         );
@@ -420,10 +370,7 @@ export function HomePage({ settings }: HomePageProps) {
               validCardKeys.has(item.source_card_key) &&
               !fetchedMap.has(item.source_card_key)
           );
-          merged = [
-            ...retained,
-            ...Array.from(fetchedMap.values()).flat(),
-          ];
+          merged = [...retained, ...Array.from(fetchedMap.values()).flat()];
         } else {
           merged = Array.from(fetchedMap.values()).flat();
         }
@@ -443,7 +390,6 @@ export function HomePage({ settings }: HomePageProps) {
         }
         setActiveCountByCard(nextActiveCounts);
 
-        // If any polled card finished active task(s), refresh its quota silently
         if (isPartial) {
           const completedCardKeys = cardsToFetch
             .map((c) => c.cardKey)
@@ -479,7 +425,6 @@ export function HomePage({ settings }: HomePageProps) {
     };
   }, []);
 
-  // Determine which card is targeted by CreateTaskWorkspace
   const effectiveCreateCard: SavedCardEntry | null = React.useMemo(() => {
     if (!isAllCardsMode) return selectedCard;
     return (
@@ -511,10 +456,7 @@ export function HomePage({ settings }: HomePageProps) {
         await loadUnifiedTasks(savedCardsRef.current, { silent: true });
       } else if (activeCardKey) {
         skipNextAutoLoadRef.current = true;
-        await loadDashboardData(activeCardKey, 1, searchQueryRef.current, {
-          silent: true,
-          includeQueueActivity: true,
-        });
+        await loadSingleCardTasks(activeCardKey, { silent: true });
       }
     },
     onSubmittedSuccess: () => {
@@ -529,46 +471,30 @@ export function HomePage({ settings }: HomePageProps) {
     [savedCards]
   );
 
-  // Load data when selection / page / search / saved cards change
   React.useEffect(() => {
-    if (savedCards.length === 0) {
-      prevLoadedCardRef.current = null;
-      return;
-    }
+    if (savedCards.length === 0) return;
 
     if (isAllCardsMode) {
       if (skipNextAutoLoadRef.current) {
         skipNextAutoLoadRef.current = false;
-        prevLoadedCardRef.current = '__all__';
         return;
       }
-      prevLoadedCardRef.current = '__all__';
       loadUnifiedTasks(savedCardsRef.current).catch(() => {});
       return;
     }
 
-    if (!activeCardKey) {
-      prevLoadedCardRef.current = null;
-      return;
-    }
+    if (!activeCardKey) return;
     if (skipNextAutoLoadRef.current) {
       skipNextAutoLoadRef.current = false;
-      prevLoadedCardRef.current = activeCardKey;
       return;
     }
-    const isCardTransition = prevLoadedCardRef.current !== activeCardKey;
-    prevLoadedCardRef.current = activeCardKey;
-    loadDashboardData(activeCardKey, page, debouncedSearchQuery, {
-      includeQueueActivity: isCardTransition,
-    }).catch(() => {});
+    loadSingleCardTasks(activeCardKey).catch(() => {});
   }, [
     isAllCardsMode,
     savedCardKeysSignature,
     savedCards.length,
     activeCardKey,
-    page,
-    debouncedSearchQuery,
-    loadDashboardData,
+    loadSingleCardTasks,
     loadUnifiedTasks,
   ]);
 
@@ -584,7 +510,7 @@ export function HomePage({ settings }: HomePageProps) {
           changed = true;
           return { ...item, ...patch };
         });
-        return changed ? next : prev;
+        return changed ? sortUnifiedTasks(next) : prev;
       });
     },
     []
@@ -596,21 +522,12 @@ export function HomePage({ settings }: HomePageProps) {
       .verifyCard(activeCardKey)
       .then((info) => updateCardInfo(info, activeCardKey))
       .catch(() => {});
-    api
-      .getQueueActivity(activeCardKey, activeProvider)
-      .then(setQueueActivity)
-      .catch(() => {});
-  }, [activeCardKey, activeProvider, updateCardInfo]);
+  }, [activeCardKey, updateCardInfo]);
 
   const handleFallbackRefresh = React.useCallback(() => {
     if (!activeCardKey) return;
-    loadDashboardData(
-      activeCardKey,
-      pageRef.current,
-      searchQueryRef.current,
-      { silent: true, includeQueueActivity: true }
-    ).catch(() => {});
-  }, [activeCardKey, loadDashboardData]);
+    loadSingleCardTasks(activeCardKey, { silent: true }).catch(() => {});
+  }, [activeCardKey, loadSingleCardTasks]);
 
   useTaskStream({
     activeCardKey: isAllCardsMode ? null : activeCardKey,
@@ -659,21 +576,12 @@ export function HomePage({ settings }: HomePageProps) {
     };
   }, [isAllCardsMode, activeUnifiedCardKeysStr, loadUnifiedTasks]);
 
-  // Derived unified view filtering & pagination
-  const unifiedView = React.useMemo(() => {
-    if (!isAllCardsMode) {
-      return {
-        pageTasks: tasks,
-        totalFiltered: totalTaskCount,
-        totalPages: totalPages,
-        safePage: page,
-        statusCounts: { all: 0, active: 0, success: 0, failed: 0 },
-      };
-    }
-
+  // Unified search, status filter, and pagination for BOTH single-card and multi-card
+  const taskView = React.useMemo(() => {
+    const sourceTasks = isAllCardsMode ? unifiedTasks : tasks;
     const q = debouncedSearchQuery.trim().toLowerCase();
     const searchMatched = q
-      ? unifiedTasks.filter((item) =>
+      ? sourceTasks.filter((item) =>
           [
             item.email,
             item.account,
@@ -686,7 +594,7 @@ export function HomePage({ settings }: HomePageProps) {
             .filter(Boolean)
             .some((v) => String(v).toLowerCase().includes(q))
         )
-      : unifiedTasks;
+      : sourceTasks;
 
     let activeCount = 0;
     let successCount = 0;
@@ -702,14 +610,15 @@ export function HomePage({ settings }: HomePageProps) {
     const filtered = filterTasksByStatus(searchMatched, statusFilter);
     const computedTotalPages = Math.max(
       1,
-      Math.ceil(filtered.length / UNIFIED_PAGE_SIZE)
+      Math.ceil(filtered.length / PAGE_SIZE)
     );
     const safePage = Math.min(page, computedTotalPages);
-    const start = (safePage - 1) * UNIFIED_PAGE_SIZE;
+    const start = (safePage - 1) * PAGE_SIZE;
 
     return {
-      pageTasks: filtered.slice(start, start + UNIFIED_PAGE_SIZE),
+      pageTasks: filtered.slice(start, start + PAGE_SIZE),
       totalFiltered: filtered.length,
+      totalAll: sourceTasks.length,
       totalPages: computedTotalPages,
       safePage,
       statusCounts: {
@@ -719,16 +628,7 @@ export function HomePage({ settings }: HomePageProps) {
         failed: failedCount,
       },
     };
-  }, [
-    isAllCardsMode,
-    tasks,
-    totalTaskCount,
-    totalPages,
-    page,
-    debouncedSearchQuery,
-    unifiedTasks,
-    statusFilter,
-  ]);
+  }, [isAllCardsMode, unifiedTasks, tasks, debouncedSearchQuery, statusFilter, page]);
 
   const handleSelectCard = React.useCallback(
     (next: CardSelection) => {
@@ -763,12 +663,7 @@ export function HomePage({ settings }: HomePageProps) {
       } else if (activeCardKey) {
         const [verifyRes, dashRes] = await Promise.allSettled([
           api.verifyCard(activeCardKey),
-          loadDashboardData(
-            activeCardKey,
-            pageRef.current,
-            searchQueryRef.current,
-            { silent: true, includeQueueActivity: true }
-          ),
+          loadSingleCardTasks(activeCardKey, { silent: true }),
         ]);
 
         if (verifyRes.status === 'fulfilled') {
@@ -795,7 +690,7 @@ export function HomePage({ settings }: HomePageProps) {
     activeCardKey,
     isAllCardsMode,
     lang,
-    loadDashboardData,
+    loadSingleCardTasks,
     loadUnifiedTasks,
     pushToast,
     refreshing,
@@ -828,15 +723,7 @@ export function HomePage({ settings }: HomePageProps) {
             onlyCardKeys: [targetCardKey],
           });
         } else {
-          await loadDashboardData(
-            targetCardKey,
-            pageRef.current,
-            searchQueryRef.current,
-            {
-              silent: true,
-              includeQueueActivity: true,
-            }
-          );
+          await loadSingleCardTasks(targetCardKey, { silent: true });
         }
         pushToast(
           localizeUpstreamMessage(res.message, lang) ||
@@ -858,70 +745,13 @@ export function HomePage({ settings }: HomePageProps) {
       activeCardKey,
       isAllCardsMode,
       lang,
-      loadDashboardData,
+      loadSingleCardTasks,
       loadUnifiedTasks,
       pushToast,
       t,
       updateCardInfo,
     ]
   );
-
-  const handleExportAll = React.useCallback(async () => {
-    try {
-      let items: Array<{ email?: string; result_link?: string }> = [];
-      if (isAllCardsMode) {
-        const results = await runWithConcurrency(
-          savedCardsRef.current,
-          4,
-          async (entry) => {
-            try {
-              const res = await api.exportByCard(
-                entry.cardKey,
-                searchQueryRef.current,
-                entry.provider
-              );
-              return res.accounts || [];
-            } catch {
-              return [];
-            }
-          }
-        );
-        items = results.flat();
-      } else if (activeCardKey) {
-        const res = await api.exportByCard(
-          activeCardKey,
-          searchQueryRef.current,
-          activeProvider
-        );
-        items = res.accounts || [];
-      }
-
-      if (items.length === 0) {
-        pushToast(t('no_tasks'), 'info');
-        return;
-      }
-      const text = items
-        .map((i) => `${i.email || ''}\t${i.result_link || ''}`)
-        .join('\n');
-      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'ket_qua_link.txt';
-      a.click();
-      URL.revokeObjectURL(url);
-      pushToast(t('exported_links_toast', { count: items.length }), 'success');
-    } catch (err) {
-      pushToast(
-        err instanceof ApiError
-          ? localizeErrorCode(err.errorCode, err.message, lang)
-          : err instanceof Error
-          ? localizeUpstreamMessage(err.message, lang)
-          : t('export_failed'),
-        'error'
-      );
-    }
-  }, [activeCardKey, activeProvider, isAllCardsMode, lang, pushToast, t]);
 
   const handleCopy = React.useCallback(
     async (value: string) => {
@@ -951,19 +781,9 @@ export function HomePage({ settings }: HomePageProps) {
     }));
   }, []);
 
-  const handleOpenBatchCheck = React.useCallback(() => {
-    setBatchCheckMounted(true);
-    setBatchCheckOpen(true);
-  }, []);
-
   const handleOpenAddCards = React.useCallback(() => {
     setAddCardsMounted(true);
     setAddCardsOpen(true);
-  }, []);
-
-  const handleOpenRecharge = React.useCallback(() => {
-    setRechargeMounted(true);
-    setRechargeOpen(true);
   }, []);
 
   const handleOpenChangeCard = React.useCallback(() => {
@@ -978,43 +798,28 @@ export function HomePage({ settings }: HomePageProps) {
 
   if (savedCards.length === 0) {
     return (
-      <>
-        <CdkHeroEntry
-          cdkInput={cdkInput}
-          onCdkInputChange={setCdkInput}
-          verifying={verifying}
-          onPrepareVerify={() => prepareVerifyCard()}
-          onOpenBatchCheck={handleOpenBatchCheck}
-        />
-        {batchCheckMounted && (
-          <React.Suspense fallback={null}>
-            <BatchCheckModal
-              open={batchCheckOpen}
-              onOpenChange={setBatchCheckOpen}
-              onSelectCardKey={(key) => void verifyCard(key)}
-            />
-          </React.Suspense>
-        )}
-      </>
+      <CdkHeroEntry
+        cdkInput={cdkInput}
+        onCdkInputChange={setCdkInput}
+        verifying={verifying}
+        onPrepareVerify={() => prepareVerifyCard()}
+      />
     );
   }
 
   const isDashboardLoading = refreshing || tasksLoading;
   const g3mMaintenance: G3mMaintenanceState | null = effectiveCreateIsG3m
-    ? (!isAllCardsMode ? queueActivity?.maintenance : null) ||
-      effectiveCreateCard?.cardInfo.maintenance ||
-      null
+    ? effectiveCreateCard?.cardInfo.maintenance || null
     : null;
-  const remainingQuotaNumber = Number(cardInfo?.remaining_quota || 0);
-  const sidebarTaskCount = isAllCardsMode
-    ? unifiedTasks.length
-    : totalTaskCount;
   const isMultiCard = savedCards.length > 1;
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-3 py-5 sm:px-6 sm:py-6">
+    <main className="mx-auto w-full max-w-7xl px-0 py-2 sm:px-6 sm:py-6">
       {effectiveCreateIsG3m && g3mMaintenance?.enabled && (
-        <Alert variant="destructive" className="mb-4 text-xs font-semibold">
+        <Alert
+          variant="destructive"
+          className="mx-3 mb-3 text-xs font-semibold sm:mx-0 sm:mb-4"
+        >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-300" />
           <div>
             <div>
@@ -1028,7 +833,7 @@ export function HomePage({ settings }: HomePageProps) {
           </div>
         </Alert>
       )}
-      <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-2 sm:gap-6 lg:grid-cols-12">
         <React.Suspense
           fallback={
             <aside className="lg:sticky lg:top-20 lg:col-span-3">
@@ -1044,7 +849,7 @@ export function HomePage({ settings }: HomePageProps) {
             isG3m={isG3m}
             refreshing={refreshing}
             isDashboardLoading={isDashboardLoading}
-            totalTaskCount={sidebarTaskCount}
+            totalTaskCount={taskView.totalAll}
             activeCountByCard={activeCountByCard}
             activeTab={activeTab}
             onSelectTab={setActiveTab}
@@ -1052,8 +857,6 @@ export function HomePage({ settings }: HomePageProps) {
             onRemoveCard={removeCard}
             onOpenAddCards={handleOpenAddCards}
             onOpenChangeCard={handleOpenChangeCard}
-            onOpenRecharge={handleOpenRecharge}
-            onOpenBatchCheck={handleOpenBatchCheck}
             onRefreshQuota={handleRefreshQuota}
           />
         </React.Suspense>
@@ -1062,24 +865,21 @@ export function HomePage({ settings }: HomePageProps) {
           <React.Suspense fallback={<DashboardPanelFallback />}>
             {activeTab === 'tasks' ? (
               <TasksWorkspace
-                provider={activeProvider}
                 isAllCardsMode={isAllCardsMode}
-                tasks={unifiedView.pageTasks}
-                totalTaskCount={unifiedView.totalFiltered}
+                tasks={taskView.pageTasks}
+                totalTaskCount={taskView.totalFiltered}
                 isDashboardLoading={isDashboardLoading}
                 searchQuery={searchInput}
                 onSearchChange={handleSearchChange}
                 statusFilter={statusFilter}
                 onStatusFilterChange={handleStatusFilterChange}
-                statusCounts={unifiedView.statusCounts}
-                page={unifiedView.safePage}
-                totalPages={unifiedView.totalPages}
+                statusCounts={taskView.statusCounts}
+                page={taskView.safePage}
+                totalPages={taskView.totalPages}
                 onPageChange={setPage}
-                queueActivity={queueActivity}
                 expandedTaskIds={expandedTaskIds}
                 onToggleExpand={handleToggleExpand}
                 onSelectSourceCard={handleSelectCard}
-                onExportAll={handleExportAll}
                 onCopyLink={handleCopy}
                 onRequestCancel={handleRequestCancel}
               />
@@ -1119,155 +919,12 @@ export function HomePage({ settings }: HomePageProps) {
         </section>
       </div>
 
-      {rechargeMounted && activeCardKey && (
-        <React.Suspense fallback={null}>
-          <RechargeModal
-            open={rechargeOpen}
-            onOpenChange={setRechargeOpen}
-            provider={activeProvider}
-            remainingQuota={
-              Number.isFinite(remainingQuotaNumber) ? remainingQuotaNumber : 0
-            }
-            onRecharge={async (sourceInput) => {
-              try {
-                const sourceList = sourceInput
-                  .split(/[\r\n,;]+/)
-                  .map((s) => {
-                    const trimmed = s.trim();
-                    return isG3m ? trimmed : trimmed.toUpperCase();
-                  })
-                  .filter(Boolean);
-                const res = await api.redeemCard(
-                  activeCardKey,
-                  sourceList[0] || sourceInput,
-                  {
-                    provider: activeProvider,
-                    ...(isG3m ? { source_card_keys: sourceList } : {}),
-                  }
-                );
-                const nextKey = res.new_card_key || activeCardKey;
-                const refreshed = await api.verifyCard(nextKey);
-                if (res.new_card_key) {
-                  switchActiveKey(res.new_card_key, refreshed, activeCardKey);
-                  setPage(1);
-                  loadDashboardData(
-                    res.new_card_key,
-                    1,
-                    searchQueryRef.current,
-                    {
-                      silent: true,
-                      includeQueueActivity: true,
-                    }
-                  ).catch(() => {});
-                } else {
-                  updateCardInfo(refreshed, activeCardKey);
-                }
-                pushToast(
-                  res.new_card_key
-                    ? t('merge_success_toast', {
-                        quota:
-                          res.remaining_quota || refreshed.remaining_quota || '0',
-                      })
-                    : t('recharge_success_toast', {
-                        quota: res.transferred_quota || '0',
-                      }),
-                  'success'
-                );
-                return res.new_card_key
-                  ? { newCardKey: res.new_card_key }
-                  : undefined;
-              } catch (err) {
-                pushToast(
-                  err instanceof ApiError
-                    ? localizeErrorCode(err.errorCode, err.message, lang)
-                    : err instanceof Error
-                    ? localizeUpstreamMessage(err.message, lang)
-                    : t('recharge_failed'),
-                  'error'
-                );
-                throw err;
-              }
-            }}
-            onReplace={async () => {
-              try {
-                const res = await api.replaceG3mCard(activeCardKey);
-                const refreshed = await api.verifyCard(res.new_card_key);
-                switchActiveKey(res.new_card_key, refreshed, activeCardKey);
-                setPage(1);
-                loadDashboardData(res.new_card_key, 1, searchQueryRef.current, {
-                  silent: true,
-                  includeQueueActivity: true,
-                }).catch(() => {});
-                pushToast(
-                  t('replace_success_toast', {
-                    quota:
-                      res.remaining_quota || refreshed.remaining_quota || '0',
-                  }),
-                  'success'
-                );
-                return { newCardKey: res.new_card_key };
-              } catch (err) {
-                pushToast(
-                  err instanceof ApiError
-                    ? localizeErrorCode(err.errorCode, err.message, lang)
-                    : err instanceof Error
-                    ? localizeUpstreamMessage(err.message, lang)
-                    : t('recharge_failed'),
-                  'error'
-                );
-                throw err;
-              }
-            }}
-            onSplit={async (payload) => {
-              try {
-                const res = await api.splitG3mCard(activeCardKey, payload);
-                const firstKey = res.keys[0]?.cdk;
-                if (firstKey) {
-                  const refreshed = await api.verifyCard(firstKey);
-                  switchActiveKey(firstKey, refreshed, activeCardKey);
-                  setPage(1);
-                  loadDashboardData(firstKey, 1, searchQueryRef.current, {
-                    silent: true,
-                    includeQueueActivity: true,
-                  }).catch(() => {});
-                }
-                pushToast(
-                  t('split_success_toast', { count: res.keys.length }),
-                  'success'
-                );
-                return res.keys;
-              } catch (err) {
-                pushToast(
-                  err instanceof ApiError
-                    ? localizeErrorCode(err.errorCode, err.message, lang)
-                    : err instanceof Error
-                    ? localizeUpstreamMessage(err.message, lang)
-                    : t('recharge_failed'),
-                  'error'
-                );
-                throw err;
-              }
-            }}
-          />
-        </React.Suspense>
-      )}
-
       {addCardsMounted && (
         <React.Suspense fallback={null}>
           <AddCardsModal
             open={addCardsOpen}
             onOpenChange={setAddCardsOpen}
             onAddCards={addCards}
-          />
-        </React.Suspense>
-      )}
-
-      {batchCheckMounted && (
-        <React.Suspense fallback={null}>
-          <BatchCheckModal
-            open={batchCheckOpen}
-            onOpenChange={setBatchCheckOpen}
-            onSelectCardKey={(key) => void verifyCard(key)}
           />
         </React.Suspense>
       )}

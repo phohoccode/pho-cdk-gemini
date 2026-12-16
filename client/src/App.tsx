@@ -16,16 +16,6 @@ const UsageGuideModal = React.lazy(() =>
   }))
 );
 
-const GUIDE_HIDE_KEY = 'pixel_guide_dont_show';
-
-function shouldAutoOpenGuide(): boolean {
-  try {
-    return localStorage.getItem(GUIDE_HIDE_KEY) !== '1';
-  } catch {
-    return false;
-  }
-}
-
 configureLiquidSweepDefaults();
 
 const DEFAULT_SETTINGS: ServiceSettings = {
@@ -81,13 +71,8 @@ function AmbientBackdrop() {
 function AppShell() {
   const [settings, setSettings] = React.useState<ServiceSettings>(DEFAULT_SETTINGS);
   const [noticeDismissed, setNoticeDismissed] = React.useState(false);
-  const [guideOpen, setGuideOpen] = React.useState(() => shouldAutoOpenGuide());
-  const [guideMounted, setGuideMounted] = React.useState(() =>
-    shouldAutoOpenGuide()
-  );
-  const [guideRequireConfirm, setGuideRequireConfirm] = React.useState(() =>
-    shouldAutoOpenGuide()
-  );
+  const [guideOpen, setGuideOpen] = React.useState(false);
+  const [guideMounted, setGuideMounted] = React.useState(false);
 
   React.useEffect(() => {
     api
@@ -114,7 +99,6 @@ function AppShell() {
       <AmbientBackdrop />
       <Header
         onOpenGuide={() => {
-          setGuideRequireConfirm(false);
           setGuideMounted(true);
           setGuideOpen(true);
         }}
@@ -139,7 +123,7 @@ function AppShell() {
           <UsageGuideModal
             open={guideOpen}
             onOpenChange={setGuideOpen}
-            requireConfirm={guideRequireConfirm}
+            requireConfirm={false}
           />
         </React.Suspense>
       )}

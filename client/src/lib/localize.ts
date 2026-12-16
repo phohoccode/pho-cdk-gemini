@@ -112,6 +112,89 @@ export function localizeUpstreamMessage(
     }
   }
 
+  const retryMatch = clean.match(/retry after\s+(\d+)\s*s/i);
+  if (retryMatch && /rate limit/i.test(clean)) {
+    return lang === 'vi'
+      ? `Bạn thao tác quá nhanh. Vui lòng thử lại sau ${retryMatch[1]} giây.`
+      : `Too many requests. Please try again in ${retryMatch[1]}s.`;
+  }
+
+  // Sanitize raw technical / HTTP / network / English upstream errors into user-friendly text
+  if (
+    /upstream.*error|proxy error|econnrefused|enotfound|failed to fetch|networkerror|load failed/i.test(
+      clean
+    )
+  ) {
+    return ERROR_CODE_LABELS.upstream_unavailable[lang];
+  }
+
+  const httpMatch = clean.match(/^request failed\s*\((\d{3})\)$/i);
+  if (httpMatch) {
+    const status = Number(httpMatch[1]);
+    if (status === 401) return ERROR_CODE_LABELS.invalid_cdk[lang];
+    if (status === 403) return ERROR_CODE_LABELS.disabled_cdk[lang];
+    if (status === 404) return ERROR_CODE_LABELS.service_unavailable[lang];
+    if (status === 429) return ERROR_CODE_LABELS.rate_limited[lang];
+    if (status === 502) return ERROR_CODE_LABELS.upstream_unavailable[lang];
+    if (status === 503) return ERROR_CODE_LABELS.maintenance[lang];
+    if (status === 504) return ERROR_CODE_LABELS.timeout[lang];
+    if (status >= 500) return ERROR_CODE_LABELS.server_error[lang];
+    return ERROR_CODE_LABELS.invalid_request[lang];
+  }
+
+  if (/^(not found|cannot (get|post|put|delete))/i.test(clean)) {
+    return ERROR_CODE_LABELS.service_unavailable[lang];
+  }
+  if (/^(internal server error|bad gateway)$/i.test(clean)) {
+    return ERROR_CODE_LABELS.upstream_unavailable[lang];
+  }
+  if (/^service unavailable$/i.test(clean)) {
+    return ERROR_CODE_LABELS.maintenance[lang];
+  }
+  if (/invalid card key|card key not found|invalid.*cdk|unknown cdk/i.test(clean)) {
+    return ERROR_CODE_LABELS.invalid_cdk[lang];
+  }
+  if (/card_key is required/i.test(clean)) {
+    return lang === 'vi'
+      ? 'Vui lòng nhập mã thẻ trước khi tiếp tục.'
+      : 'Please enter a card key to continue.';
+  }
+  if (/at least one account is required/i.test(clean)) {
+    return lang === 'vi'
+      ? 'Vui lòng nhập ít nhất 1 tài khoản.'
+      : 'Please enter at least one account.';
+  }
+  if (/account not found|couldn.?t find your google account/i.test(clean)) {
+    return ERROR_CODE_LABELS.account_not_found[lang];
+  }
+  if (/incorrect password|wrong password/i.test(clean)) {
+    return ERROR_CODE_LABELS.wrong_password[lang];
+  }
+  if (/payment profile/i.test(clean)) {
+    return ERROR_CODE_LABELS.payment_profile_exists[lang];
+  }
+  if (/family group/i.test(clean)) {
+    return ERROR_CODE_LABELS.family_group_exists[lang];
+  }
+  if (/already active|already subscribed/i.test(clean)) {
+    return ERROR_CODE_LABELS.google_one_already_active[lang];
+  }
+  if (/not eligible|ineligible/i.test(clean)) {
+    return ERROR_CODE_LABELS.not_eligible[lang];
+  }
+  if (/captcha/i.test(clean)) {
+    return ERROR_CODE_LABELS.captcha_blocked[lang];
+  }
+  if (/rate limit|too many requests/i.test(clean)) {
+    return ERROR_CODE_LABELS.rate_limited[lang];
+  }
+  if (/timed out|timeout/i.test(clean)) {
+    return ERROR_CODE_LABELS.timeout[lang];
+  }
+  if (/no remaining uses|insufficient.*(quota|uses)/i.test(clean)) {
+    return ERROR_CODE_LABELS.no_remaining_uses[lang];
+  }
+
   return clean;
 }
 

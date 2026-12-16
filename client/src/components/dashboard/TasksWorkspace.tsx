@@ -1,32 +1,25 @@
-import { Search, Download, CheckCircle2 } from 'lucide-react';
+import { Search, CheckCircle2 } from 'lucide-react';
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { GlassFieldInput } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { QueueActivityHeatmap } from '@/components/dashboard/QueueActivityHeatmap';
 import { TaskRowCard } from '@/components/dashboard/TaskRowCard';
 import { useLanguage } from '@/contexts/LanguageContext';
-import type {
-  CdkProvider,
-  QueueActivityData,
-  TaskItem,
-  TaskStatusFilter,
-} from '@/lib/api';
+import type { TaskItem, TaskStatusFilter } from '@/lib/api';
 import { getTaskUniqueKey } from '@/lib/taskUtils';
-import { cn } from '@/lib/utils';
 
 interface TasksWorkspaceProps {
-  provider: CdkProvider;
   isAllCardsMode?: boolean;
   tasks: TaskItem[];
   totalTaskCount: number;
   isDashboardLoading: boolean;
   searchQuery: string;
   onSearchChange: (q: string) => void;
-  statusFilter?: TaskStatusFilter;
-  onStatusFilterChange?: (filter: TaskStatusFilter) => void;
-  statusCounts?: {
+  statusFilter: TaskStatusFilter;
+  onStatusFilterChange: (filter: TaskStatusFilter) => void;
+  statusCounts: {
     all: number;
     active: number;
     success: number;
@@ -35,145 +28,126 @@ interface TasksWorkspaceProps {
   page: number;
   totalPages: number;
   onPageChange: (nextPage: number) => void;
-  queueActivity: QueueActivityData | null;
   expandedTaskIds: Record<string, boolean>;
   onToggleExpand: (taskKey: string) => void;
   onSelectSourceCard?: (cardKey: string) => void;
-  onExportAll: () => void;
   onCopyLink: (url: string) => void;
   onRequestCancel: (task: TaskItem) => void;
 }
 
 export function TasksWorkspace({
-  provider,
   isAllCardsMode = false,
   tasks,
   totalTaskCount,
   isDashboardLoading,
   searchQuery,
   onSearchChange,
-  statusFilter = 'all',
+  statusFilter,
   onStatusFilterChange,
   statusCounts,
   page,
   totalPages,
   onPageChange,
-  queueActivity,
   expandedTaskIds,
   onToggleExpand,
   onSelectSourceCard,
-  onExportAll,
   onCopyLink,
   onRequestCancel,
 }: TasksWorkspaceProps) {
   const { t } = useLanguage();
 
+  const filterHighlightClass =
+    statusFilter === 'active'
+      ? 'bg-sky-500/18 border border-sky-500/30 shadow-sm dark:bg-sky-500/30 dark:border-sky-300/35 dark:shadow-none'
+      : statusFilter === 'success'
+      ? 'bg-emerald-500/18 border border-emerald-500/30 shadow-sm dark:bg-emerald-500/30 dark:border-emerald-300/35 dark:shadow-none'
+      : statusFilter === 'failed'
+      ? 'bg-rose-500/18 border border-rose-500/30 shadow-sm dark:bg-rose-500/30 dark:border-rose-300/35 dark:shadow-none'
+      : 'bg-white shadow-sm border border-slate-900/8 dark:bg-sky-500/30 dark:border-sky-300/30 dark:shadow-none';
+
   const filterOptions: Array<{
     value: TaskStatusFilter;
     label: string;
+    shortLabel: string;
     count: number;
-    activeClass: string;
   }> = [
     {
       value: 'all',
       label: t('filter_all'),
-      count: statusCounts?.all ?? totalTaskCount,
-      activeClass:
-        'border-slate-900/20 bg-slate-900/10 text-slate-950 dark:border-white/25 dark:bg-white/15 dark:text-white',
+      shortLabel: t('filter_all_short'),
+      count: statusCounts.all,
     },
     {
       value: 'active',
       label: t('filter_active'),
-      count: statusCounts?.active ?? 0,
-      activeClass:
-        'border-sky-500/35 bg-sky-500/15 text-sky-900 dark:border-sky-400/35 dark:bg-sky-400/18 dark:text-sky-100',
+      shortLabel: t('filter_active_short'),
+      count: statusCounts.active,
     },
     {
       value: 'success',
       label: t('filter_success'),
-      count: statusCounts?.success ?? 0,
-      activeClass:
-        'border-emerald-500/35 bg-emerald-500/15 text-emerald-900 dark:border-emerald-400/35 dark:bg-emerald-400/18 dark:text-emerald-100',
+      shortLabel: t('filter_success_short'),
+      count: statusCounts.success,
     },
     {
       value: 'failed',
       label: t('filter_failed'),
-      count: statusCounts?.failed ?? 0,
-      activeClass:
-        'border-rose-500/35 bg-rose-500/15 text-rose-900 dark:border-rose-400/35 dark:bg-rose-400/18 dark:text-rose-100',
+      shortLabel: t('filter_failed_short'),
+      count: statusCounts.failed,
     },
   ];
 
   return (
     <Card>
       <div className="flex flex-col overflow-hidden rounded-[inherit]">
-        <CardHeader className="flex flex-col gap-3 border-b border-slate-900/10 bg-slate-900/[0.02] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 dark:border-white/10 dark:bg-white/[0.03]">
+        <CardHeader className="flex flex-col gap-2.5 border-b border-slate-900/10 bg-slate-900/[0.02] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:p-5 dark:border-white/10 dark:bg-white/[0.03]">
           <div className="flex items-center gap-2.5">
-            <CardTitle className="text-lg sm:text-xl">{t('my_tasks')}</CardTitle>
+            <CardTitle className="text-base sm:text-xl">{t('my_tasks')}</CardTitle>
             {isDashboardLoading ? (
               <Skeleton className="h-6 w-9 rounded-full" />
             ) : (
-              <Badge variant="neutral" className="font-mono">
+              <Badge variant="neutral" className="font-mono text-xs">
                 {totalTaskCount}
               </Badge>
             )}
           </div>
-          <div className="flex w-full items-center gap-2 sm:w-auto">
-            <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
-              <GlassFieldInput
-                size="sm"
-                start={<Search className="h-3.5 w-3.5" />}
-                value={searchQuery}
-                onValueChange={onSearchChange}
-                placeholder={t('search_account')}
-                className="!w-full sm:!w-56"
-                inputClassName="text-xs"
-              />
-            </div>
-            <Button
-              type="button"
-              variant="yellow"
-              size="sm"
-              onClick={onExportAll}
-              className="!h-9 shrink-0 px-3.5"
-            >
-              <Download className="h-4 w-4" />
-              <span>{t('export_all')}</span>
-            </Button>
+          <div className="w-full sm:w-64">
+            <GlassFieldInput
+              size="md"
+              start={<Search className="h-4 w-4" />}
+              value={searchQuery}
+              onValueChange={onSearchChange}
+              placeholder={t('search_account')}
+              className="!w-full sm:!w-64"
+              inputClassName="text-sm"
+            />
           </div>
         </CardHeader>
 
-        {isAllCardsMode && onStatusFilterChange ? (
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-900/10 bg-slate-900/[0.015] px-4 py-2.5 sm:px-5 dark:border-white/10 dark:bg-white/[0.02]">
-            {filterOptions.map((opt) => {
-              const active = statusFilter === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => onStatusFilterChange(opt.value)}
-                  className={cn(
-                    'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-colors',
-                    active
-                      ? opt.activeClass
-                      : 'border-slate-900/10 bg-transparent text-slate-600 hover:bg-slate-900/[0.05] hover:text-slate-900 dark:border-white/10 dark:text-white/65 dark:hover:bg-white/[0.06] dark:hover:text-white'
-                  )}
-                >
-                  <span>{opt.label}</span>
-                  <span className="font-mono text-[10px] opacity-80">
+        {/* Unified Liquid Glass Tabs status filter bar — fits 100% width on mobile without scroll */}
+        <div className="border-b border-slate-900/10 bg-slate-900/[0.015] px-3 py-2.5 sm:px-5 sm:py-3 dark:border-white/10 dark:bg-white/[0.02]">
+          <GlassTabs<TaskStatusFilter>
+            aria-label={t('my_tasks')}
+            size="lg"
+            value={statusFilter}
+            onValueChange={onStatusFilterChange}
+            highlightClassName={filterHighlightClass}
+            className="w-full *:flex-1 border border-slate-900/10 !bg-slate-900/[0.04] [&_[role=radio]]:!px-1.5 [&_[role=radio]]:!text-xs sm:w-auto sm:*:flex-none sm:[&_[role=radio]]:!px-4 sm:[&_[role=radio]]:!text-sm dark:border-white/10 dark:!bg-white/[0.04]"
+            options={filterOptions.map((opt) => ({
+              value: opt.value,
+              'aria-label': `${opt.label} (${opt.count})`,
+              label: (
+                <span className="inline-flex items-center gap-1 sm:gap-1.5">
+                  <span className="sm:hidden">{opt.shortLabel}</span>
+                  <span className="hidden sm:inline">{opt.label}</span>
+                  <span className="font-mono text-[11px] font-bold opacity-75 sm:rounded-full sm:border sm:border-slate-900/12 sm:bg-slate-900/[0.06] sm:px-1.5 sm:py-0.5 sm:leading-none sm:opacity-100 dark:sm:border-white/15 dark:sm:bg-white/10">
                     {opt.count}
                   </span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <QueueActivityHeatmap
-            data={queueActivity}
-            loading={isDashboardLoading}
-            provider={provider}
+                </span>
+              ),
+            }))}
           />
-        )}
+        </div>
 
         <div className="flex flex-1 flex-col">
           {isDashboardLoading ? (
@@ -189,7 +163,7 @@ export function TasksWorkspace({
                       <Skeleton className="h-4 w-44 sm:w-56" />
                       <Skeleton className="h-5 w-20 rounded-full" />
                     </div>
-                    <Skeleton className="h-7 w-7 rounded-full" />
+                    <Skeleton className="h-9 w-24 rounded-full" />
                   </div>
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                     <div className="flex w-full items-center gap-1 sm:flex-1">
@@ -202,7 +176,7 @@ export function TasksWorkspace({
                     </div>
                     <div className="flex items-center justify-between gap-2 sm:justify-end">
                       <Skeleton className="h-4 w-28" />
-                      <Skeleton className="h-5 w-14 rounded-full" />
+                      <Skeleton className="h-6 w-16 rounded-full" />
                     </div>
                   </div>
                 </div>
@@ -212,7 +186,7 @@ export function TasksWorkspace({
             <div className="flex flex-1 flex-col items-center justify-center bg-slate-900/[0.015] px-6 py-14 text-center dark:bg-white/[0.015]">
               <CheckCircle2 className="mb-3 h-10 w-10 text-sky-600/75 dark:text-sky-300/75" />
               <p className="text-base font-bold text-slate-900 dark:text-white">
-                {isAllCardsMode && (statusFilter !== 'all' || searchQuery.trim())
+                {statusFilter !== 'all' || searchQuery.trim()
                   ? t('no_filtered_tasks')
                   : t('no_tasks')}
               </p>
@@ -243,19 +217,19 @@ export function TasksWorkspace({
           {totalPages > 1 && (
             <nav
               aria-label={t('pagination_aria')}
-              className="mt-auto flex items-center justify-between border-t border-slate-900/10 bg-slate-900/[0.02] px-4 py-3 sm:px-5 dark:border-white/10 dark:bg-white/[0.02]"
+              className="mt-auto flex items-center justify-between border-t border-slate-900/10 bg-slate-900/[0.02] px-4 py-3.5 sm:px-5 dark:border-white/10 dark:bg-white/[0.02]"
             >
               <Button
                 type="button"
                 variant="neutral"
-                size="sm"
+                size="default"
                 disabled={page <= 1}
                 onClick={() => onPageChange(Math.max(1, page - 1))}
               >
                 {t('task_prev')}
               </Button>
               <span
-                className="font-mono text-xs font-bold text-slate-700 dark:text-white/80"
+                className="font-mono text-xs font-bold text-slate-700 sm:text-sm dark:text-white/80"
                 aria-live="polite"
               >
                 {t('page_of', { page, total: totalPages })}
@@ -263,7 +237,7 @@ export function TasksWorkspace({
               <Button
                 type="button"
                 variant="neutral"
-                size="sm"
+                size="default"
                 disabled={page >= totalPages}
                 onClick={() => onPageChange(Math.min(totalPages, page + 1))}
               >

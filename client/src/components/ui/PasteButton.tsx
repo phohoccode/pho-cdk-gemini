@@ -55,11 +55,11 @@ export function PasteButton({
       title={t('paste_action')}
       className={cn(
         'liquid-glass-pill inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-700 transition-[transform,background-color,color] duration-150 hover:text-slate-950 active:scale-[0.93] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] disabled:cursor-not-allowed disabled:opacity-45 dark:text-white/85 dark:hover:text-white',
-        size === 'sm' ? 'h-7 w-7' : 'h-8 w-8',
+        size === 'sm' ? 'h-9 w-9' : 'h-10 w-10',
         className
       )}
     >
-      <ClipboardPaste className={size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+      <ClipboardPaste className={size === 'sm' ? 'h-4 w-4' : 'h-[18px] w-[18px]'} />
     </button>
   );
 }

@@ -1,12 +1,8 @@
 import * as React from 'react';
-import { Plus, Send, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, Send, Sparkles } from 'lucide-react';
 import { GlassActionButton } from '@/components/liquid-glass/glass-action-button';
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from '@/components/ui/Card';
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
+import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
@@ -30,7 +26,6 @@ import {
   LIQUID_WAVE_COLORS,
   useWarmSweep,
 } from '@/lib/sweepConfig';
-import { cn } from '@/lib/utils';
 
 interface CreateTaskWorkspaceProps {
   isG3m: boolean;
@@ -87,6 +82,7 @@ export function CreateTaskWorkspace({
 }: CreateTaskWorkspaceProps) {
   const { lang, t } = useLanguage();
   const pendingCommitRef = React.useRef<(() => void) | null>(null);
+  const [showManualRows, setShowManualRows] = React.useState(false);
   useWarmSweep('submitTaskActionBtn', 'center');
 
   const currentPlan = plans.find((p) => String(p.id) === selectedPlanId);
@@ -100,6 +96,23 @@ export function CreateTaskWorkspace({
   const isG3mMaintenance = isG3m && Boolean(g3mMaintenance?.enabled);
   const isMaintenanceBlocked = settings.maintenance_mode || isG3mMaintenance;
 
+  const showTargetCardSelector = Boolean(
+    targetCards &&
+      targetCards.length > 1 &&
+      selectedTargetCardKey &&
+      onSelectTargetCardKey
+  );
+  const showPlanSelector = !isG3m && plans.length > 1;
+  const showServiceSelector =
+    !isG3m && settings.enable_link_only && settings.enable_subscribe;
+  const hasSelectors =
+    showTargetCardSelector || showPlanSelector || showServiceSelector;
+
+  const filledRowsCount = React.useMemo(
+    () => rows.filter((r) => r.email.trim() || r.password.trim()).length,
+    [rows]
+  );
+
   const handleAction = async () => {
     const commit = await onPrepareSubmit();
     pendingCommitRef.current = commit;
@@ -111,19 +124,19 @@ export function CreateTaskWorkspace({
     commit?.();
   };
 
+  const handleSplitAndExpand = () => {
+    onSplitQuickAccounts();
+    setShowManualRows(true);
+  };
+
   return (
     <Card>
       <div className="overflow-hidden rounded-[inherit]">
-        <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-slate-900/10 bg-slate-900/[0.02] p-4 sm:p-5 dark:border-white/10 dark:bg-white/[0.03]">
-          <div className="min-w-0">
-            <CardTitle className="text-lg sm:text-xl">{t('new_task')}</CardTitle>
-            <CardDescription className="text-xs sm:text-sm">
-              {t('select_service')}
-            </CardDescription>
-          </div>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-slate-900/10 bg-slate-900/[0.02] px-3.5 py-3 sm:p-5 dark:border-white/10 dark:bg-white/[0.03]">
+          <CardTitle className="text-base sm:text-xl">{t('new_task')}</CardTitle>
           <Badge
             variant="default"
-            className="shrink-0 whitespace-nowrap font-mono text-[11px] sm:text-xs"
+            className="shrink-0 whitespace-nowrap font-mono text-xs"
           >
             {isG3m
               ? t('g3m_price')
@@ -133,262 +146,190 @@ export function CreateTaskWorkspace({
           </Badge>
         </CardHeader>
 
-        <div className="divide-y divide-slate-900/10 dark:divide-white/10">
-          <div className="grid grid-cols-1 divide-y divide-slate-900/10 lg:grid-cols-12 lg:items-stretch lg:divide-x lg:divide-y-0 dark:divide-white/10">
-            <div className="space-y-4 p-4 sm:p-5 lg:col-span-5">
-              {targetCards &&
-                targetCards.length > 1 &&
-                selectedTargetCardKey &&
-                onSelectTargetCardKey && (
-                  <GlassSelect
-                    label={
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-white/65">
-                        {t('target_card_label')}
-                      </span>
-                    }
-                    value={selectedTargetCardKey}
-                    onValueChange={(next) => {
-                      if (next) onSelectTargetCardKey(next);
-                    }}
-                    className="!w-full"
-                    options={targetCards.map((entry) => ({
-                      value: entry.cardKey,
-                      label: t('target_card_option', {
-                        provider: entry.provider === 'g3m' ? 'G3M' : 'P3M',
-                        card: entry.cardInfo.masked_key,
-                        remaining: entry.cardInfo.remaining_quota,
-                        total: entry.cardInfo.total_quota,
-                      }),
-                    }))}
+        <div className="space-y-4 p-3.5 sm:p-5">
+          {/* Render selectors ONLY when there are >= 2 real options to pick */}
+          {hasSelectors && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {showTargetCardSelector && (
+                <GlassSelect
+                  label={
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-white/65">
+                      {t('target_card_label')}
+                    </span>
+                  }
+                  value={selectedTargetCardKey!}
+                  onValueChange={(next) => {
+                    if (next) onSelectTargetCardKey!(next);
+                  }}
+                  className="!w-full"
+                  options={targetCards!.map((entry) => ({
+                    value: entry.cardKey,
+                    label: t('target_card_option', {
+                      provider: entry.provider === 'g3m' ? 'G3M' : 'P3M',
+                      card: entry.cardInfo.masked_key,
+                      remaining: entry.cardInfo.remaining_quota,
+                      total: entry.cardInfo.total_quota,
+                    }),
+                  }))}
+                />
+              )}
+
+              {showPlanSelector && (
+                <GlassSelect
+                  label={
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-white/65">
+                      {t('plan_label')}
+                    </span>
+                  }
+                  value={selectedPlanId}
+                  onValueChange={(next) => {
+                    if (next) onSelectPlanId(next);
+                  }}
+                  className="!w-full"
+                  options={plans.map((plan) => ({
+                    value: String(plan.id),
+                    label: localizePlanName(plan.name, lang),
+                  }))}
+                />
+              )}
+
+              {showServiceSelector && (
+                <div className="space-y-1.5 sm:col-span-2">
+                  <span className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-white/65">
+                    {t('service_type')}
+                  </span>
+                  <GlassTabs<'link_only' | 'subscribe'>
+                    aria-label={t('service_type')}
+                    size="lg"
+                    value={serviceType}
+                    onValueChange={onSelectServiceType}
+                    highlightClassName="bg-white shadow-sm border border-slate-900/8 dark:bg-sky-500/30 dark:border-sky-300/30 dark:shadow-none"
+                    className="w-full *:flex-1 border border-slate-900/10 !bg-slate-900/[0.04] sm:w-auto sm:*:flex-none dark:border-white/10 dark:!bg-white/[0.04]"
+                    options={[
+                      { value: 'subscribe', label: t('full_sub') },
+                      { value: 'link_only', label: t('link_only') },
+                    ]}
                   />
-                )}
-              {isG3m ? (
-                <>
-                  <div className="rounded-2xl border border-slate-900/10 bg-slate-900/[0.03] p-4 dark:border-white/12 dark:bg-white/[0.04]">
-                    <div className="flex items-center justify-between gap-2">
-                      <strong className="text-sm text-slate-900 dark:text-white">
-                        {t('g3m_plan_name')}
-                      </strong>
-                      <Badge variant="default" className="font-mono text-[11px]">
-                        G3M
-                      </Badge>
-                    </div>
-                    <p className="mt-1.5 text-xs font-medium text-slate-600 dark:text-white/65">
-                      {t('g3m_plan_desc')}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-white/65">
-                      {t('verification_method')}
-                    </h4>
-                    <div className="divide-y divide-slate-900/10 overflow-hidden rounded-2xl border border-slate-900/10 bg-slate-900/[0.02] dark:divide-white/10 dark:border-white/12 dark:bg-white/[0.03]">
-                      {(
-                        [
-                          {
-                            id: 'authenticator' as const,
-                            label: t('method_authenticator'),
-                          },
-                          {
-                            id: 'backup_code' as const,
-                            label: t('method_backup_code'),
-                          },
-                        ]
-                      ).map((opt) => {
-                        const active = default2faMethod === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => onSelect2faMethod(opt.id)}
-                            className={cn(
-                              'flex w-full cursor-pointer items-center gap-3 p-3.5 text-left text-sm font-semibold transition-colors',
-                              active
-                                ? 'bg-sky-500/14 text-slate-950 dark:bg-sky-500/18 dark:text-white'
-                                : 'text-slate-700 hover:bg-slate-900/[0.04] hover:text-slate-950 dark:text-white/75 dark:hover:bg-white/[0.05] dark:hover:text-white'
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                'h-4 w-4 shrink-0 rounded-full border transition-all',
-                                active
-                                  ? 'border-sky-500 bg-sky-500 shadow-[0_0_10px_rgba(14,165,233,0.45)] dark:border-sky-300 dark:bg-sky-400 dark:shadow-[0_0_10px_rgba(56,189,248,0.6)]'
-                                  : 'border-slate-900/25 bg-white dark:border-white/30 dark:bg-white/5'
-                              )}
-                            />
-                            <span>{opt.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  {plans.length > 0 && (
-                    <GlassSelect
-                      label={
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-white/65">
-                          {t('plan_label')}
-                        </span>
-                      }
-                      value={selectedPlanId}
-                      onValueChange={(next) => {
-                        if (next) onSelectPlanId(next);
-                      }}
-                      className="!w-full"
-                      options={plans.map((plan) => ({
-                        value: String(plan.id),
-                        label: localizePlanName(plan.name, lang),
-                      }))}
-                    />
-                  )}
-
-                  <div className="space-y-2">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-white/65">
-                      {t('service_type')}
-                    </h4>
-                    <div className="divide-y divide-slate-900/10 overflow-hidden rounded-2xl border border-slate-900/10 bg-slate-900/[0.02] dark:divide-white/10 dark:border-white/12 dark:bg-white/[0.03]">
-                      {settings.enable_link_only && (
-                        <button
-                          type="button"
-                          onClick={() => onSelectServiceType('link_only')}
-                          className={cn(
-                            'flex w-full cursor-pointer items-start gap-3 p-3.5 text-left transition-colors',
-                            serviceType === 'link_only'
-                              ? 'bg-sky-500/14 dark:bg-sky-500/18'
-                              : 'hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.05]'
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'mt-1 h-4 w-4 shrink-0 rounded-full border transition-all',
-                              serviceType === 'link_only'
-                                ? 'border-sky-500 bg-sky-500 shadow-[0_0_10px_rgba(14,165,233,0.45)] dark:border-sky-300 dark:bg-sky-400 dark:shadow-[0_0_10px_rgba(56,189,248,0.6)]'
-                                : 'border-slate-900/25 bg-white dark:border-white/30 dark:bg-white/5'
-                            )}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <strong className="text-sm text-slate-900 dark:text-white">
-                                {t('link_only')}
-                              </strong>
-                              <Badge
-                                variant="neutral"
-                                className="font-mono text-[11px]"
-                              >
-                                {linkPriceText}
-                              </Badge>
-                            </div>
-                            <p className="mt-1 text-xs font-medium text-slate-600 dark:text-white/65">
-                              {t('link_only_desc')}
-                            </p>
-                          </div>
-                        </button>
-                      )}
-
-                      {settings.enable_subscribe && (
-                        <button
-                          type="button"
-                          onClick={() => onSelectServiceType('subscribe')}
-                          className={cn(
-                            'flex w-full cursor-pointer items-start gap-3 p-3.5 text-left transition-colors',
-                            serviceType === 'subscribe'
-                              ? 'bg-sky-500/14 dark:bg-sky-500/18'
-                              : 'hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.05]'
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'mt-1 h-4 w-4 shrink-0 rounded-full border transition-all',
-                              serviceType === 'subscribe'
-                                ? 'border-sky-500 bg-sky-500 shadow-[0_0_10px_rgba(14,165,233,0.45)] dark:border-sky-300 dark:bg-sky-400 dark:shadow-[0_0_10px_rgba(56,189,248,0.6)]'
-                                : 'border-slate-900/25 bg-white dark:border-white/30 dark:bg-white/5'
-                            )}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <strong className="text-sm text-slate-900 dark:text-white">
-                                {t('full_sub')}
-                              </strong>
-                              <Badge
-                                variant="default"
-                                className="font-mono text-[11px]"
-                              >
-                                {subPriceText}
-                              </Badge>
-                            </div>
-                            <p className="mt-1 text-xs font-medium text-slate-600 dark:text-white/70">
-                              {t('full_sub_desc')}
-                            </p>
-                          </div>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </>
+                </div>
               )}
             </div>
+          )}
 
-            <div className="flex flex-col justify-between space-y-3 bg-slate-900/[0.015] p-4 sm:p-5 lg:col-span-7 dark:bg-white/[0.015]">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="quickAccountInput"
-                  className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-white/65"
+          {/* Primary full-width account list input */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="quickAccountInput"
+                className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-white/65"
+              >
+                {t('account_list')}
+              </label>
+              <Badge variant="neutral" className="font-mono text-xs">
+                {t('quick_stats_summary', {
+                  valid: quickStats.validCount,
+                  dup: quickStats.duplicateCount,
+                })}
+              </Badge>
+            </div>
+            <Textarea
+              id="quickAccountInput"
+              rows={6}
+              value={quickText}
+              onChange={(e) => onQuickTextChange(e.target.value)}
+              placeholder={
+                isG3m
+                  ? t('quick_fill_placeholder_g3m')
+                  : t('quick_fill_placeholder')
+              }
+              className="min-h-[156px] w-full font-mono text-xs sm:text-sm"
+              spellCheck={false}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <PasteButton size="md" onPaste={onQuickTextChange} />
+                <Button
+                  type="button"
+                  variant="neutral"
+                  size="sm"
+                  onClick={() => setShowManualRows((v) => !v)}
                 >
-                  {t('quick_fill_title')}
-                </label>
-                <Badge variant="neutral" className="text-[11px]">
-                  {t('quick_fill_badge')}
-                </Badge>
+                  <span>
+                    {t('edit_rows_toggle')}
+                    {filledRowsCount > 0 ? ` (${filledRowsCount})` : ''}
+                  </span>
+                  {showManualRows ? (
+                    <ChevronUp className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
+                </Button>
               </div>
-              <Textarea
-                id="quickAccountInput"
-                rows={4}
-                value={quickText}
-                onChange={(e) => onQuickTextChange(e.target.value)}
-                placeholder={
-                  isG3m
-                    ? t('quick_fill_placeholder_g3m')
-                    : t('quick_fill_placeholder')
-                }
-                className="min-h-[112px] flex-1 font-mono text-xs"
-                spellCheck={false}
-              />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-semibold text-slate-600 dark:text-white/65">
-                  {t('quick_stats_summary', {
-                    valid: quickStats.validCount,
-                    dup: quickStats.duplicateCount,
-                  })}
-                </span>
-                <div className="flex items-center gap-2">
-                  <PasteButton size="sm" onPaste={onQuickTextChange} />
-                  <Button
-                    type="button"
-                    variant="yellow"
-                    size="sm"
-                    onClick={onSplitQuickAccounts}
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>{t('quick_fill_button')}</span>
-                  </Button>
-                </div>
-              </div>
+              {quickStats.validCount > 0 && (
+                <Button
+                  type="button"
+                  variant="neutral"
+                  size="sm"
+                  onClick={handleSplitAndExpand}
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>{t('quick_fill_button')}</span>
+                </Button>
+              )}
             </div>
           </div>
 
-          <div className="space-y-4 p-4 sm:p-5">
-            <div className="flex items-center gap-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-white/75">
-                {t('account_list')}
-              </h4>
-              <Badge variant="neutral" className="font-mono text-[11px]">
-                {rows.length}
-              </Badge>
-            </div>
+          {/* Collapsible manual row editor */}
+          {showManualRows && (
+            <div className="space-y-3 rounded-2xl border border-slate-900/10 bg-slate-900/[0.015] p-3.5 dark:border-white/10 dark:bg-white/[0.02]">
+              <div className="flex items-center justify-between gap-2">
+                {isG3m ? (
+                  <GlassTabs<VerificationMethod>
+                    aria-label={t('verification_method')}
+                    size="sm"
+                    value={default2faMethod}
+                    onValueChange={onSelect2faMethod}
+                    highlightClassName="bg-white shadow-sm border border-slate-900/8 dark:bg-sky-500/30 dark:border-sky-300/30 dark:shadow-none"
+                    className="shrink-0 border border-slate-900/10 !bg-slate-900/[0.04] [&_[role=radio]]:!h-8 [&_[role=radio]]:!px-2.5 sm:[&_[role=radio]]:!px-3 dark:border-white/10 dark:!bg-white/[0.04]"
+                    options={[
+                      {
+                        value: 'authenticator',
+                        'aria-label': 'Authenticator',
+                        label: (
+                          <>
+                            <span className="sm:hidden">2FA</span>
+                            <span className="hidden sm:inline">Authenticator</span>
+                          </>
+                        ),
+                      },
+                      {
+                        value: 'backup_code',
+                        'aria-label': 'Backup Codes',
+                        label: (
+                          <>
+                            <span className="sm:hidden">Backup</span>
+                            <span className="hidden sm:inline">Backup Codes</span>
+                          </>
+                        ),
+                      },
+                    ]}
+                  />
+                ) : (
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-white/55">
+                    {t('account_list')}
+                  </span>
+                )}
+                <Button
+                  type="button"
+                  variant="neutral"
+                  size="sm"
+                  onClick={onAddRow}
+                  className="shrink-0 !h-10 !px-3 text-xs sm:!px-4 sm:text-sm"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>{t('add_account')}</span>
+                </Button>
+              </div>
 
-            <div className="space-y-2">
               <div className="hidden md:grid md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto] md:gap-2 md:pr-1.5 md:text-[11px] md:font-bold md:uppercase md:text-slate-500 dark:md:text-white/55">
                 <span>{t('email')}</span>
                 <span>{t('password')}</span>
@@ -408,58 +349,47 @@ export function CreateTaskWorkspace({
                   />
                 ))}
               </div>
-
-              {duplicateNotice && (
-                <Alert variant="warning" className="py-2.5 text-xs font-semibold">
-                  {duplicateNotice}
-                </Alert>
-              )}
             </div>
+          )}
 
-            {isMaintenanceBlocked && (
-              <Alert variant="destructive" className="text-xs font-semibold">
-                {isG3mMaintenance
-                  ? g3mMaintenance?.reason
-                    ? `${t('g3m_maintenance_banner')}: ${g3mMaintenance.reason}`
-                    : t('g3m_maintenance_banner')
-                  : t('maintenance_mode')}
-              </Alert>
-            )}
+          {duplicateNotice && (
+            <Alert variant="warning" className="py-2.5 text-xs font-semibold">
+              {duplicateNotice}
+            </Alert>
+          )}
 
-            <div className="grid grid-cols-1 gap-2.5 border-t border-slate-900/10 pt-4 sm:grid-cols-12 sm:gap-3 dark:border-white/10">
-              <Button
-                type="button"
-                variant="neutral"
-                size="lg"
-                onClick={onAddRow}
-                className="sm:col-span-4"
-              >
-                <Plus className="h-4 w-4" />
-                <span>{t('add_account')}</span>
-              </Button>
+          {isMaintenanceBlocked && (
+            <Alert variant="destructive" className="text-xs font-semibold">
+              {isG3mMaintenance
+                ? g3mMaintenance?.reason
+                  ? `${t('g3m_maintenance_banner')}: ${g3mMaintenance.reason}`
+                  : t('g3m_maintenance_banner')
+                : t('maintenance_mode')}
+            </Alert>
+          )}
 
-              <GlassActionButton
-                id="submitTaskActionBtn"
-                material="tinted"
-                size="lg"
-                aria-label={t('submit_task')}
-                disabled={submitting || isMaintenanceBlocked}
-                pendingLabel={t('submitting')}
-                successLabel={t('submitted_label')}
-                errorLabel={t('submit_task')}
-                onAction={handleAction}
-                icon={<Send className="h-4 w-4" />}
-                sweep={{
-                  from: 'center',
-                  colors: LIQUID_WAVE_COLORS,
-                  tune: LIQUID_SWEEP_TUNE,
-                  change: handleSweepChange,
-                }}
-                className="w-full justify-between bg-emerald-600 text-white transition-colors duration-300 disabled:!opacity-70 data-[state=success]:bg-sky-500 data-[state=success]:text-white sm:col-span-8"
-              >
-                {t('submit_task')}
-              </GlassActionButton>
-            </div>
+          <div className="border-t border-slate-900/10 pt-3.5 dark:border-white/10">
+            <GlassActionButton
+              id="submitTaskActionBtn"
+              material="tinted"
+              size="lg"
+              aria-label={t('submit_task')}
+              disabled={submitting || isMaintenanceBlocked}
+              pendingLabel={t('submitting')}
+              successLabel={t('submitted_label')}
+              errorLabel={t('submit_task')}
+              onAction={handleAction}
+              icon={<Send className="h-5 w-5" />}
+              sweep={{
+                from: 'center',
+                colors: LIQUID_WAVE_COLORS,
+                tune: LIQUID_SWEEP_TUNE,
+                change: handleSweepChange,
+              }}
+              className="h-13 w-full justify-between bg-emerald-600 text-base text-white transition-colors duration-300 disabled:!opacity-70 data-[state=success]:bg-sky-500 data-[state=success]:text-white"
+            >
+              {t('submit_task')}
+            </GlassActionButton>
           </div>
         </div>
       </div>

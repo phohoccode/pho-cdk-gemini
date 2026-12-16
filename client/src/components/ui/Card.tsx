@@ -6,6 +6,7 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   tint?: number;
   blur?: number;
   live?: boolean;
+  flatOnMobile?: boolean;
 }
 
 export function Card({
@@ -14,12 +15,16 @@ export function Card({
   tint: _tint,
   blur: _blur,
   live: _live,
+  flatOnMobile = true,
   ...props
 }: CardProps) {
   return (
     <div
       className={cn(
-        'liquid-glass-card rounded-[24px] text-slate-900 dark:text-white',
+        'liquid-glass-card text-slate-900 dark:text-white',
+        flatOnMobile
+          ? 'mobile-flat-card rounded-none sm:rounded-[24px]'
+          : 'rounded-[24px]',
         className
       )}
       {...props}

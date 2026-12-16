@@ -5,8 +5,6 @@ import {
   LayoutList,
   PlusSquare,
   LogOut,
-  SlidersHorizontal,
-  ListChecks,
   Layers,
   X,
   Trash2,
@@ -42,8 +40,6 @@ interface CardSidebarProps {
   onRemoveCard: (cardKey: string) => void;
   onOpenAddCards: () => void;
   onOpenChangeCard: () => void;
-  onOpenRecharge: () => void;
-  onOpenBatchCheck?: () => void;
   onRefreshQuota: () => void;
 }
 
@@ -81,8 +77,6 @@ export const CardSidebar = React.memo(function CardSidebar({
   onRemoveCard,
   onOpenAddCards,
   onOpenChangeCard,
-  onOpenRecharge,
-  onOpenBatchCheck,
   onRefreshQuota,
 }: CardSidebarProps) {
   const { t } = useLanguage();
@@ -93,14 +87,12 @@ export const CardSidebar = React.memo(function CardSidebar({
     let remainingUnits = 0;
     let totalUnits = 0;
     let activeTasks = 0;
-    let hasG3m = false;
     for (const entry of savedCards) {
       remainingUnits += Number(entry.cardInfo.remaining_quota_units || 0);
       totalUnits += Number(entry.cardInfo.total_quota_units || 0);
       activeTasks += activeCountByCard[entry.cardKey] || 0;
-      if (entry.provider === 'g3m') hasG3m = true;
     }
-    return { remainingUnits, totalUnits, activeTasks, hasG3m };
+    return { remainingUnits, totalUnits, activeTasks };
   }, [savedCards, activeCountByCard]);
 
   const displayRemainingText = isAllCardsMode
@@ -129,46 +121,34 @@ export const CardSidebar = React.memo(function CardSidebar({
       <Card>
         <div className="overflow-hidden rounded-[inherit]">
           {/* Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-slate-900/10 bg-slate-900/[0.03] px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-900/10 bg-slate-900/[0.03] px-3.5 py-2.5 sm:px-4 sm:py-3.5 dark:border-white/10 dark:bg-white/[0.04]">
             {isMultiCard ? (
               <>
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <Layers className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-300" />
-                  <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Layers className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-300" />
+                  <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
                     {t('saved_cards_label', { count: savedCards.length })}
                   </span>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="neutral"
-                    size="sm"
-                    pull={false}
-                    onClick={onOpenAddCards}
-                    className="!h-7 !px-2 text-[11px]"
-                    title={t('add_cards_btn')}
-                  >
-                    <Plus className="h-3 w-3" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="neutral"
-                    size="sm"
-                    pull={false}
-                    onClick={onOpenChangeCard}
-                    className="!h-7 !px-2 text-[11px]"
-                    title={t('clear_all_cards')}
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                </div>
+                <Button
+                  type="button"
+                  variant="neutral"
+                  size="sm"
+                  pull={false}
+                  onClick={onOpenChangeCard}
+                  className="!h-9 !px-3 text-xs"
+                  title={t('clear_all_cards')}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{t('clear_all_cards')}</span>
+                </Button>
               </>
             ) : (
               <>
                 <div className="flex min-w-0 items-center gap-1.5">
                   <Badge
                     variant="default"
-                    className="shrink-0 px-2 py-0.5 font-mono text-[10px]"
+                    className="shrink-0 px-2 py-0.5 font-mono text-[11px]"
                   >
                     {isG3m ? 'G3M' : 'P3M'}
                   </Badge>
@@ -182,9 +162,9 @@ export const CardSidebar = React.memo(function CardSidebar({
                   size="sm"
                   pull={false}
                   onClick={onOpenChangeCard}
-                  className="!h-7 !px-2.5 text-[11px]"
+                  className="!h-9 !px-3 text-xs"
                 >
-                  <LogOut className="h-3 w-3" />
+                  <LogOut className="h-3.5 w-3.5" />
                   <span>{t('change_card')}</span>
                 </Button>
               </>
@@ -193,36 +173,36 @@ export const CardSidebar = React.memo(function CardSidebar({
 
           {/* Multi-card switcher */}
           {isMultiCard && (
-            <div className="border-b border-slate-900/10 p-2.5 dark:border-white/10">
-              <div className="space-y-1">
+            <div className="border-b border-slate-900/10 p-3 dark:border-white/10">
+              <div className="space-y-1.5">
                 <button
                   type="button"
                   onClick={() => onSelectCard('all')}
                   className={cn(
-                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition-colors',
+                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors',
                     isAllCardsMode
                       ? 'border-sky-500/35 bg-sky-500/14 font-bold text-slate-950 dark:border-sky-400/35 dark:bg-sky-500/20 dark:text-white'
-                      : 'border-transparent text-slate-700 hover:bg-slate-900/[0.04] dark:text-white/75 dark:hover:bg-white/[0.05]'
+                      : 'border-transparent font-medium text-slate-700 hover:bg-slate-900/[0.04] dark:text-white/75 dark:hover:bg-white/[0.05]'
                   )}
                 >
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <Layers className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-300" />
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Layers className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-300" />
                     <span className="truncate">{t('all_cards')}</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-1.5">
                     {aggregateStats.activeTasks > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-700 dark:bg-sky-400/20 dark:text-sky-200">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-700 dark:bg-sky-400/20 dark:text-sky-200">
                         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-500 dark:bg-sky-300" />
                         {aggregateStats.activeTasks}
                       </span>
                     )}
-                    <span className="font-mono text-[10px] font-semibold text-slate-500 dark:text-white/55">
+                    <span className="font-mono text-xs font-semibold text-slate-500 dark:text-white/55">
                       {formatQuotaFromUnits(aggregateStats.remainingUnits)}
                     </span>
                   </span>
                 </button>
 
-                <div className="max-h-52 space-y-1 overflow-y-auto pr-0.5">
+                <div className="max-h-56 space-y-1 overflow-y-auto pr-0.5">
                   {savedCards.map((entry) => {
                     const isSelected = !isAllCardsMode && selection === entry.cardKey;
                     const activeCount = activeCountByCard[entry.cardKey] || 0;
@@ -230,7 +210,7 @@ export const CardSidebar = React.memo(function CardSidebar({
                       <div
                         key={entry.cardKey}
                         className={cn(
-                          'group flex items-center gap-1 rounded-xl border px-2 py-1.5 transition-colors',
+                          'group flex items-center gap-1 rounded-xl border px-2.5 py-2 transition-colors',
                           isSelected
                             ? 'border-sky-500/35 bg-sky-500/14 dark:border-sky-400/35 dark:bg-sky-500/20'
                             : 'border-transparent hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.05]'
@@ -244,7 +224,7 @@ export const CardSidebar = React.memo(function CardSidebar({
                           <span className="flex min-w-0 items-center gap-1.5">
                             <span
                               className={cn(
-                                'shrink-0 rounded px-1 py-0.5 font-mono text-[9px] font-bold uppercase',
+                                'shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase',
                                 entry.provider === 'g3m'
                                   ? 'bg-sky-500/15 text-sky-700 dark:bg-sky-400/20 dark:text-sky-200'
                                   : 'bg-amber-500/15 text-amber-800 dark:bg-amber-400/20 dark:text-amber-200'
@@ -254,7 +234,7 @@ export const CardSidebar = React.memo(function CardSidebar({
                             </span>
                             <span
                               className={cn(
-                                'truncate font-mono text-[11px]',
+                                'truncate font-mono text-xs',
                                 isSelected
                                   ? 'font-bold text-slate-950 dark:text-white'
                                   : 'font-semibold text-slate-700 dark:text-white/80'
@@ -263,10 +243,10 @@ export const CardSidebar = React.memo(function CardSidebar({
                               {entry.cardInfo.masked_key}
                             </span>
                           </span>
-                          <span className="flex shrink-0 items-center gap-1">
+                          <span className="flex shrink-0 items-center gap-1.5">
                             {activeCount > 0 && (
                               <span
-                                className="inline-flex items-center gap-0.5 rounded-full bg-sky-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-sky-700 dark:bg-sky-400/20 dark:text-sky-200"
+                                className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-700 dark:bg-sky-400/20 dark:text-sky-200"
                                 title={t('active_count_short', {
                                   count: activeCount,
                                 })}
@@ -275,7 +255,7 @@ export const CardSidebar = React.memo(function CardSidebar({
                                 {activeCount}
                               </span>
                             )}
-                            <span className="font-mono text-[10px] font-semibold text-slate-500 dark:text-white/55">
+                            <span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-white/55">
                               {entry.cardInfo.remaining_quota}/{entry.cardInfo.total_quota}
                             </span>
                           </span>
@@ -288,9 +268,9 @@ export const CardSidebar = React.memo(function CardSidebar({
                           }}
                           aria-label={t('remove_card_aria')}
                           title={t('remove_card_aria')}
-                          className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-400 opacity-65 transition-colors hover:bg-rose-500/15 hover:text-rose-600 hover:opacity-100 dark:text-white/40 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
+                          className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-400 opacity-75 transition-colors hover:bg-rose-500/15 hover:text-rose-600 hover:opacity-100 dark:text-white/45 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
                         >
-                          <X className="h-3 w-3" />
+                          <X className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     );
@@ -300,17 +280,17 @@ export const CardSidebar = React.memo(function CardSidebar({
             </div>
           )}
 
-          {/* Quota & quick actions */}
-          <div className="space-y-3.5 p-4">
-            <div className="space-y-2">
+          {/* Quota & primary actions (single Add Cards + Refresh) */}
+          <div className="space-y-2.5 px-3.5 py-3 sm:space-y-4 sm:p-4">
+            <div className="space-y-1.5 sm:space-y-2">
               <div className="flex items-baseline justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-white/55">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 sm:text-xs dark:text-white/55">
                   {t('remaining_quota')}
                 </span>
                 {refreshing ? (
-                  <Skeleton className="h-6 w-14" />
+                  <Skeleton className="h-5 w-14 sm:h-6" />
                 ) : (
-                  <span className="font-mono text-lg font-bold text-slate-900 sm:text-xl dark:text-white">
+                  <span className="font-mono text-base font-bold text-slate-900 sm:text-xl dark:text-white">
                     {displayRemainingText}{' '}
                     <span className="text-xs font-semibold text-slate-500 dark:text-white/55">
                       / {displayTotalText}
@@ -319,9 +299,9 @@ export const CardSidebar = React.memo(function CardSidebar({
                 )}
               </div>
               {refreshing ? (
-                <Skeleton className="h-2.5 w-full rounded-full" />
+                <Skeleton className="h-2 w-full rounded-full sm:h-2.5" />
               ) : (
-                <div className="h-2.5 w-full overflow-hidden rounded-full border border-slate-900/10 bg-slate-900/[0.06] dark:border-white/12 dark:bg-white/[0.06]">
+                <div className="h-2 w-full overflow-hidden rounded-full border border-slate-900/10 bg-slate-900/[0.06] sm:h-2.5 dark:border-white/12 dark:bg-white/[0.06]">
                   <div
                     className={cn(
                       'h-full rounded-full transition-all duration-300',
@@ -335,92 +315,35 @@ export const CardSidebar = React.memo(function CardSidebar({
               )}
             </div>
 
-            {isAllCardsMode ? (
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  type="button"
-                  variant="yellow"
-                  size="sm"
-                  onClick={onOpenAddCards}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>{t('add_cards_btn')}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="neutral"
-                  size="sm"
-                  disabled={refreshing}
-                  onClick={onRefreshQuota}
-                >
-                  <RefreshCw
-                    className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')}
-                  />
-                  <span>{t('refresh')}</span>
-                </Button>
-              </div>
-            ) : (
-              <>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant="yellow"
-                    size="sm"
-                    onClick={onOpenRecharge}
-                  >
-                    {isG3m ? (
-                      <SlidersHorizontal className="h-3.5 w-3.5" />
-                    ) : (
-                      <Plus className="h-3.5 w-3.5" />
-                    )}
-                    <span>{isG3m ? t('cdk_manage_btn') : t('recharge')}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="neutral"
-                    size="sm"
-                    disabled={refreshing}
-                    onClick={onRefreshQuota}
-                  >
-                    <RefreshCw
-                      className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')}
-                    />
-                    <span>{t('refresh')}</span>
-                  </Button>
-                </div>
-
-                {!isMultiCard && (
-                  <Button
-                    type="button"
-                    variant="neutral"
-                    size="sm"
-                    onClick={onOpenAddCards}
-                    className="w-full"
-                  >
-                    <Layers className="h-3.5 w-3.5" />
-                    <span>{t('add_cards_btn')}</span>
-                  </Button>
-                )}
-              </>
-            )}
-
-            {(isG3m || (isAllCardsMode && aggregateStats.hasG3m)) &&
-              onOpenBatchCheck && (
-                <Button
-                  type="button"
-                  variant="neutral"
-                  size="sm"
-                  onClick={onOpenBatchCheck}
-                  className="w-full"
-                >
-                  <ListChecks className="h-3.5 w-3.5" />
-                  <span>{t('batch_check_btn')}</span>
-                </Button>
-              )}
+            <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+              <Button
+                type="button"
+                variant="yellow"
+                size="default"
+                onClick={onOpenAddCards}
+                className="w-full !px-3"
+              >
+                <Plus className="h-4 w-4" />
+                <span>{t('add_cards_btn')}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="neutral"
+                size="default"
+                disabled={refreshing}
+                onClick={onRefreshQuota}
+                className="w-full !px-3"
+              >
+                <RefreshCw
+                  className={cn('h-4 w-4', refreshing && 'animate-spin')}
+                />
+                <span>{t('refresh')}</span>
+              </Button>
+            </div>
           </div>
 
           {/* Workspace navigation */}
-          <div className="border-t border-slate-900/10 p-3 dark:border-white/10">
+          <div className="border-t border-slate-900/10 px-3 py-2.5 sm:p-3 dark:border-white/10">
             <GlassTabs<WorkspaceTab>
               aria-label="Workspace navigation"
               orientation={isDesktop ? 'vertical' : 'horizontal'}
@@ -442,7 +365,7 @@ export const CardSidebar = React.memo(function CardSidebar({
                       {isDashboardLoading ? (
                         <Skeleton className="h-4 w-6 rounded-full" />
                       ) : (
-                        <span className="rounded-full border border-slate-900/12 bg-slate-900/[0.06] px-1.5 py-0.5 font-mono text-[10px] leading-none text-slate-700 dark:border-white/15 dark:bg-white/10 dark:text-white/90">
+                        <span className="rounded-full border border-slate-900/12 bg-slate-900/[0.06] px-2 py-0.5 font-mono text-[11px] leading-none text-slate-700 dark:border-white/15 dark:bg-white/10 dark:text-white/90">
                           {totalTaskCount}
                         </span>
                       )}

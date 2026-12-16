@@ -22,10 +22,10 @@ const buttonVariants = cva(
           'border border-transparent bg-transparent text-slate-700 hover:bg-slate-900/[0.06] hover:text-slate-950 dark:text-white/80 dark:hover:bg-white/10 dark:hover:text-white',
       },
       size: {
-        default: 'h-10 gap-2 px-5 text-sm [&_svg]:size-4',
-        sm: 'h-8 gap-1.5 px-3.5 text-[13px] [&_svg]:size-3.5',
-        lg: 'h-12 gap-2 px-6 text-[15px] [&_svg]:size-[18px]',
-        icon: 'h-9 w-9 p-0 gap-0 [&_svg]:size-4',
+        default: 'h-11 gap-2 px-5 text-sm [&_svg]:size-[18px]',
+        sm: 'h-10 gap-2 px-4 text-sm [&_svg]:size-4',
+        lg: 'h-13 gap-2.5 px-6 text-base [&_svg]:size-5',
+        icon: 'h-10 w-10 p-0 gap-0 [&_svg]:size-[18px]',
       },
     },
     defaultVariants: {

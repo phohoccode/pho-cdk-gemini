@@ -99,8 +99,21 @@ export interface DialogContentProps {
   closeDisabled?: boolean;
 }
 
-const DIALOG_MOTION =
-  '[transition:opacity_.18s_ease-out,transform_.28s_cubic-bezier(0.22,1,0.36,1)] data-[starting-style]:scale-[0.95] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[ending-style]:[transition:opacity_.14s_ease-out,transform_.14s_ease-out] motion-reduce:scale-100!';
+// iPhone / iOS-style motion:
+// - Tailwind v4 compiles `translate-*` and `scale-*` to standalone CSS `translate` & `scale` properties (not `transform`).
+// - Explicitly declare resting `translate-y-0 scale-100 opacity-100` and transition `translate`, `scale`, `opacity` with matching exit durations.
+const DIALOG_MOTION = [
+  'translate-y-0 scale-100 opacity-100 will-change-[translate,scale,opacity]',
+  '[transition:translate_.38s_cubic-bezier(0.32,0.72,0,1),scale_.38s_cubic-bezier(0.32,0.72,0,1),opacity_.38s_cubic-bezier(0.32,0.72,0,1)]',
+  'sm:[transition:translate_.34s_cubic-bezier(0.34,1.22,0.64,1),scale_.34s_cubic-bezier(0.34,1.22,0.64,1),opacity_.34s_cubic-bezier(0.32,0.72,0,1)]',
+  'data-[starting-style]:translate-y-full data-[starting-style]:opacity-0',
+  'sm:data-[starting-style]:translate-y-2.5 sm:data-[starting-style]:scale-[0.94] sm:data-[starting-style]:opacity-0',
+  'data-[ending-style]:translate-y-full data-[ending-style]:opacity-0',
+  'sm:data-[ending-style]:translate-y-1.5 sm:data-[ending-style]:scale-[0.95] sm:data-[ending-style]:opacity-0',
+  'data-[ending-style]:[transition:translate_.24s_cubic-bezier(0.32,0.72,0,1),scale_.24s_cubic-bezier(0.32,0.72,0,1),opacity_.24s_cubic-bezier(0.32,0.72,0,1)]',
+  'sm:data-[ending-style]:[transition:translate_.2s_cubic-bezier(0.32,0.72,0,1),scale_.2s_cubic-bezier(0.32,0.72,0,1),opacity_.2s_cubic-bezier(0.32,0.72,0,1)]',
+  'motion-reduce:translate-y-0! motion-reduce:scale-100! motion-reduce:transition-opacity!',
+].join(' ');
 
 export function DialogContent({
   className,
@@ -111,10 +124,10 @@ export function DialogContent({
   const { Backdrop, Content, Close } = React.useContext(PartsContext);
 
   const widthClass = className?.includes('max-w-2xl')
-    ? 'w-[min(42rem,calc(100%-2rem))]'
+    ? 'w-full sm:w-[min(42rem,calc(100%-2rem))]'
     : className?.includes('max-w-lg')
-    ? 'w-[min(32rem,calc(100%-2rem))]'
-    : 'w-[min(28rem,calc(100%-2rem))]';
+    ? 'w-full sm:w-[min(32rem,calc(100%-2rem))]'
+    : 'w-full sm:w-[min(28rem,calc(100%-2rem))]';
 
   const childList = React.Children.toArray(children);
   const firstIsHeader =
@@ -126,7 +139,7 @@ export function DialogContent({
     <>
       <Backdrop
         data-glass-skip=""
-        className="fixed inset-0 m-0 size-auto border-0 bg-slate-950/35 p-0 backdrop-blur-[2px] transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[ending-style]:duration-150 data-[starting-style]:opacity-0 dark:bg-black/55"
+        className="fixed inset-0 m-0 size-auto border-0 bg-slate-950/38 p-0 backdrop-blur-[3px] will-change-[opacity] [transition:opacity_.28s_cubic-bezier(0.32,0.72,0,1)] data-[ending-style]:opacity-0 data-[ending-style]:[transition:opacity_.24s_cubic-bezier(0.32,0.72,0,1)] sm:data-[ending-style]:[transition:opacity_.2s_cubic-bezier(0.32,0.72,0,1)] data-[starting-style]:opacity-0 dark:bg-black/58"
       />
       <Content
         data-glass-skip=""
@@ -144,17 +157,22 @@ export function DialogContent({
           }
         }}
         className={cn(
-          'liquid-glass-dialog fixed inset-0 m-auto flex h-fit max-h-[calc(100dvh-2rem)] flex-col gap-4 rounded-[28px] p-5 text-[15px] text-slate-900 outline-none sm:p-6 dark:text-white',
+          'liquid-glass-dialog fixed inset-x-0 bottom-0 top-auto m-0 flex h-fit max-h-[calc(100dvh-1.5rem)] flex-col gap-4 rounded-t-[28px] rounded-b-none px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[15px] text-slate-900 outline-none sm:inset-0 sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-[28px] sm:p-6 dark:text-white',
           widthClass,
           DIALOG_MOTION,
           className
         )}
       >
+        {/* Subtle iOS sheet grabber handle on mobile */}
+        <div
+          aria-hidden="true"
+          className="mx-auto -mb-1 h-1 w-10 shrink-0 rounded-full bg-slate-900/18 sm:hidden dark:bg-white/25"
+        />
         {!hideClose && (
           <Close
             disabled={closeDisabled}
             aria-label="Close"
-            className="liquid-glass-pill absolute right-5 top-5 z-10 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-slate-700 transition-[transform,background-color,color] duration-150 hover:text-slate-950 active:scale-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] disabled:cursor-not-allowed disabled:opacity-40 dark:text-white/85 dark:hover:text-white"
+            className="liquid-glass-pill absolute right-4 top-4 z-10 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-slate-700 transition-[transform,background-color,color] duration-150 hover:text-slate-950 active:scale-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] disabled:cursor-not-allowed disabled:opacity-40 sm:right-5 sm:top-5 dark:text-white/85 dark:hover:text-white"
           >
             <X className="h-4 w-4" />
           </Close>

@@ -50,7 +50,7 @@ export function Header({ onOpenGuide }: HeaderProps) {
     theme === 'dark' ? t('switch_to_light') : t('switch_to_dark');
 
   return (
-    <header className="relative z-40 pt-3.5 pb-1 sm:pt-5 sm:pb-2">
+    <header className="relative z-40 pt-2.5 pb-1.5 sm:pt-5 sm:pb-2">
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
         <Link
           to="/"
@@ -59,14 +59,14 @@ export function Header({ onOpenGuide }: HeaderProps) {
           <img
             src="/favicon.svg"
             alt="Pho CDK Logo"
-            className="h-8 w-8 rounded-xl shadow-[0_2px_10px_rgba(14,165,233,0.28)] transition-transform group-hover:-translate-y-0.5 sm:h-9 sm:w-9"
+            className="hidden h-8 w-8 rounded-xl shadow-[0_2px_10px_rgba(14,165,233,0.28)] transition-transform group-hover:-translate-y-0.5 sm:block sm:h-9 sm:w-9"
           />
           <span className="text-base font-bold tracking-tight text-slate-900 sm:text-xl dark:text-white">
             Pho CDK
           </span>
         </Link>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {installPrompt && (
             <Button
               type="button"
@@ -75,9 +75,8 @@ export function Header({ onOpenGuide }: HeaderProps) {
               onClick={handleInstallClick}
               aria-label={t('install_app')}
               title={t('install_app')}
-              className="!h-8 !px-2.5 text-xs sm:!h-9 sm:!px-3.5 sm:text-sm"
             >
-              <Download className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <Download className="h-4 w-4" />
               <span className="hidden sm:inline">{t('install_app')}</span>
             </Button>
           )}
@@ -89,12 +88,11 @@ export function Header({ onOpenGuide }: HeaderProps) {
             onClick={(e) => toggleTheme(e.currentTarget)}
             aria-label={themeLabel}
             title={themeLabel}
-            className="!h-8 !w-8 sm:!h-9 sm:!w-9"
           >
             {theme === 'dark' ? (
-              <Sun className="h-4 w-4 text-amber-300" />
+              <Sun className="h-[18px] w-[18px] text-amber-300" />
             ) : (
-              <Moon className="h-4 w-4 text-indigo-600" />
+              <Moon className="h-[18px] w-[18px] text-indigo-600" />
             )}
           </Button>
 
@@ -103,10 +101,9 @@ export function Header({ onOpenGuide }: HeaderProps) {
             variant="neutral"
             size="sm"
             onClick={toggleLanguage}
-            className="!h-8 !px-2.5 text-xs sm:!h-9 sm:!px-3.5 sm:text-sm"
             title="Switch Language"
           >
-            <Globe className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            <Globe className="h-4 w-4" />
             <span className="font-mono uppercase">{lang}</span>
           </Button>
 
@@ -117,9 +114,8 @@ export function Header({ onOpenGuide }: HeaderProps) {
             onClick={onOpenGuide}
             aria-label={t('guide')}
             title={t('guide')}
-            className="!h-8 !px-2.5 text-xs sm:!h-9 sm:!px-3.5 sm:text-sm"
           >
-            <Info className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            <Info className="h-4 w-4" />
             <span className="hidden sm:inline">{t('guide')}</span>
           </Button>
         </div>

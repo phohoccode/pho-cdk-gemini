@@ -144,7 +144,7 @@ export const TaskRowCard = React.memo(function TaskRowCard({
                   }
                 }}
                 className={cn(
-                  'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold transition-colors',
+                  'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] font-bold transition-colors',
                   task.source_provider === 'g3m'
                     ? 'border-sky-500/25 bg-sky-500/10 text-sky-800 hover:bg-sky-500/20 dark:border-sky-400/25 dark:bg-sky-400/12 dark:text-sky-200 dark:hover:bg-sky-400/22'
                     : 'border-amber-500/25 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:border-amber-400/25 dark:bg-amber-400/12 dark:text-amber-200 dark:hover:bg-amber-400/22'
@@ -163,7 +163,7 @@ export const TaskRowCard = React.memo(function TaskRowCard({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           {task.result_link && (
             <Button
               type="button"
@@ -172,7 +172,7 @@ export const TaskRowCard = React.memo(function TaskRowCard({
               pull={false}
               onClick={() => onCopyLink(task.result_link!)}
             >
-              <Copy className="h-3.5 w-3.5" />
+              <Copy className="h-4 w-4" />
               <span className="hidden sm:inline">{t('copy_link')}</span>
             </Button>
           )}
@@ -185,7 +185,8 @@ export const TaskRowCard = React.memo(function TaskRowCard({
               aria-label={t('cancel_task_aria')}
               onClick={() => onRequestCancel(task)}
             >
-              <XCircle className="h-3.5 w-3.5" />
+              <XCircle className="h-4 w-4" />
+              <span className="hidden sm:inline">{t('cancel_queued')}</span>
             </Button>
           )}
         </div>
@@ -243,13 +244,13 @@ export const TaskRowCard = React.memo(function TaskRowCard({
               <button
                 type="button"
                 onClick={() => onToggleExpand(taskKey)}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-slate-900/12 bg-slate-900/[0.05] px-2.5 py-0.5 text-[10px] font-bold text-slate-700 transition-colors hover:bg-slate-900/[0.1] dark:border-white/15 dark:bg-white/[0.07] dark:text-white/85 dark:hover:bg-white/[0.14]"
+                className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-slate-900/12 bg-slate-900/[0.05] px-3 py-1 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-900/[0.1] dark:border-white/15 dark:bg-white/[0.07] dark:text-white/85 dark:hover:bg-white/[0.14]"
               >
                 <span>{lang === 'vi' ? 'Chi tiết' : 'Steps'}</span>
                 {isExpanded ? (
-                  <ChevronUp className="h-3 w-3" />
+                  <ChevronUp className="h-3.5 w-3.5" />
                 ) : (
-                  <ChevronDown className="h-3 w-3" />
+                  <ChevronDown className="h-3.5 w-3.5" />
                 )}
               </button>
             </div>

@@ -25,10 +25,6 @@ interface UsageGuideModalProps {
 
 const GUIDE_HIDE_KEY = 'pixel_guide_dont_show';
 
-export function shouldAutoOpenGuide(): boolean {
-  return localStorage.getItem(GUIDE_HIDE_KEY) !== '1';
-}
-
 export function UsageGuideModal({
   open,
   onOpenChange,

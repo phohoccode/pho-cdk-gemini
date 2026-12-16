@@ -1,13 +1,6 @@
 import type {
   CardInfo,
   CdkProvider,
-  G3mBatchCheckResponse,
-  G3mBatchTaskEntry,
-  G3mMaintenanceState,
-  G3mQueueSnapshot,
-  G3mReplaceResponse,
-  G3mSplitResponse,
-  QueueActivityData,
   ServicePlan,
   ServiceSettings,
   SubmitAccountPayload,
@@ -20,26 +13,14 @@ import {
   normalizeCardKeyInput,
   requestJson,
 } from './http.ts';
-import {
-  normalizeQueueActivityResponse,
-  type RawQueueActivityResponse,
-} from './queueUtils.ts';
 
 export type {
   AccountRow,
   CardInfo,
   CardSelection,
   CdkProvider,
-  G3mBatchCheckResponse,
-  G3mBatchCheckResultItem,
-  G3mBatchTaskEntry,
   G3mMaintenanceState,
   G3mQueueSnapshot,
-  G3mReplaceResponse,
-  G3mSplitKeyItem,
-  G3mSplitResponse,
-  QueueActivityCell,
-  QueueActivityData,
   SavedCardEntry,
   ServicePlan,
   ServiceSettings,
@@ -56,7 +37,9 @@ export { ApiError, detectCdkProvider, maskCardKey, normalizeCardKeyInput };
 export const api = {
   verifyCard: async (card_key: string): Promise<CardInfo> => {
     const provider = detectCdkProvider(card_key);
-    const data = await requestJson<Partial<CardInfo> & { detail?: string; message?: string }>(
+    const data = await requestJson<
+      Partial<CardInfo> & { detail?: string; message?: string; error_code?: string }
+    >(
       '/api/verify-card',
       {
         method: 'POST',
@@ -65,7 +48,10 @@ export const api = {
     );
     const hasQuotaInfo = data.total_quota !== undefined && data.is_active !== false;
     if (!data.valid && !hasQuotaInfo) {
-      throw new Error(data.detail || data.message || 'Invalid card key.');
+      throw new ApiError(
+        data.message || data.detail || 'Invalid card key.',
+        data.error_code || 'invalid_cdk'
+      );
     }
     return {
       valid: Boolean(data.valid),
@@ -86,26 +72,6 @@ export const api = {
     };
   },
 
-  getG3mMaintenance: () =>
-    requestJson<{
-      success: boolean;
-      provider: CdkProvider;
-      maintenance: G3mMaintenanceState;
-      queue: G3mQueueSnapshot;
-    }>('/api/maintenance?provider=g3m'),
-
-  checkG3mCard: (card_key: string, refresh = true) =>
-    requestJson<
-      CardInfo & {
-        success: boolean;
-        refresh_complete: boolean;
-        tasks: TaskItem[];
-      }
-    >('/api/check', {
-      method: 'POST',
-      body: JSON.stringify({ card_key, provider: 'g3m', refresh }),
-    }),
-
   getSettings: async (): Promise<ServiceSettings> => {
     const raw = await requestJson<Record<string, unknown>>('/api/settings');
     const s = ((raw.settings as Record<string, unknown>) || raw) as Record<string, unknown>;
@@ -125,26 +91,6 @@ export const api = {
     return {
       plans: list.filter((p) => p.is_active !== false),
     };
-  },
-
-  getQueueActivity: async (
-    cardKey?: string,
-    provider?: CdkProvider,
-    signal?: AbortSignal
-  ): Promise<QueueActivityData> => {
-    const resolvedProvider =
-      provider || (cardKey ? detectCdkProvider(cardKey) : 'legacy');
-    const url =
-      resolvedProvider === 'g3m'
-        ? '/api/queue-activity?provider=g3m'
-        : '/api/queue-activity';
-    const raw = await requestJson<RawQueueActivityResponse>(url, {
-      headers: cardKey
-        ? { 'X-Card-Key': cardKey, 'X-CDK-Provider': resolvedProvider }
-        : {},
-      signal,
-    });
-    return normalizeQueueActivityResponse(raw, resolvedProvider);
   },
 
   submitTasks: (payload: {
@@ -185,7 +131,7 @@ export const api = {
     card_key: string,
     page = 1,
     account_query = '',
-    page_size = 8,
+    page_size = 50,
     provider?: CdkProvider,
     signal?: AbortSignal
   ) => {
@@ -222,24 +168,6 @@ export const api = {
     };
   },
 
-  exportByCard: (card_key: string, account_query = '', provider?: CdkProvider) =>
-    requestJson<{
-      success: boolean;
-      accounts?: Array<{
-        task_id?: string;
-        email?: string;
-        status?: string;
-        result_link?: string;
-      }>;
-    }>('/api/tasks/export-by-card', {
-      method: 'POST',
-      body: JSON.stringify({
-        card_key,
-        provider: provider || detectCdkProvider(card_key),
-        account_query,
-      }),
-    }),
-
   cancelAccount: (card_key: string, account_id: string, provider?: CdkProvider) =>
     requestJson<{
       success: boolean;
@@ -252,71 +180,5 @@ export const api = {
         provider: provider || detectCdkProvider(card_key),
         account_id,
       }),
-    }),
-
-  redeemCard: (
-    card_key: string,
-    source_card_key: string,
-    options?: { provider?: CdkProvider; source_card_keys?: string[] }
-  ) =>
-    requestJson<{
-      success: boolean;
-      provider?: CdkProvider;
-      action?: string;
-      new_card_key?: string;
-      masked_key?: string;
-      message?: string;
-      transferred_quota?: string;
-      remaining_quota?: string;
-      total_quota?: string;
-      remaining_quota_units?: number;
-      total_quota_units?: number;
-    }>('/api/card/redeem', {
-      method: 'POST',
-      body: JSON.stringify({
-        card_key,
-        provider: options?.provider || detectCdkProvider(card_key),
-        source_card_key,
-        ...(options?.source_card_keys ? { source_card_keys: options.source_card_keys } : {}),
-      }),
-    }),
-
-  replaceG3mCard: (card_key: string) =>
-    requestJson<G3mReplaceResponse>('/api/card/replace', {
-      method: 'POST',
-      body: JSON.stringify({ card_key, provider: 'g3m' }),
-    }),
-
-  splitG3mCard: (
-    card_key: string,
-    payload: { quantity: number } | { parts: number[] }
-  ) =>
-    requestJson<G3mSplitResponse>('/api/card/split', {
-      method: 'POST',
-      body: JSON.stringify({ card_key, provider: 'g3m', ...payload }),
-    }),
-
-  batchCheckG3mCards: (cdks: string[], cursor = 0) =>
-    requestJson<G3mBatchCheckResponse>('/api/batch/check', {
-      method: 'POST',
-      body: JSON.stringify({ provider: 'g3m', cdks, cursor }),
-    }),
-
-  submitG3mBatchTasks: (entries: G3mBatchTaskEntry[]) =>
-    requestJson<{
-      success: boolean;
-      accepted: number;
-      rejected: number;
-      total: number;
-      tasks: Array<{
-        line: number;
-        task_id: number | string;
-        email: string;
-        status: string;
-        remaining: number;
-      }>;
-    }>('/api/batch/tasks', {
-      method: 'POST',
-      body: JSON.stringify({ provider: 'g3m', entries }),
     }),
 };
